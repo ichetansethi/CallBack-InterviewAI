@@ -147,6 +147,8 @@ async def exchange(ws, pcm):
             data = json.loads(msg)
             if data.get("type") == "error":
                 return frames, data.get("message")
+            if data.get("type") == "state" and data.get("state") == "listening":
+                return frames, None  # end of reply; the quiet-period timeout is only a fallback now
     return frames, error
 
 

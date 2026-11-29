@@ -123,10 +123,20 @@ future improvement, not a bug.
 - **Inbound**: binary frames only, expected to be 16 kHz / 16-bit signed little-endian mono PCM.
   Any non-binary frame is silently ignored — *"anything else (e.g. a future text control message)
   is ignored for now."*
-- **Outbound**: one text ack frame on connect (`{"sessionId":"..."}`), then binary audio frames
-  (one per synthesized sentence, streamed as Piper returns them), or — on a turn-processing
-  failure — a text error frame: `{"type":"error","message":"Sorry, something went wrong — could
-  you repeat that?"}`.
+- **Outbound**: binary audio frames (one WAV per synthesized sentence, streamed as Piper returns
+  them) and JSON text frames, each with a `type` (`ClientMessages`, added 2026-11-29 so the
+  interview room can show captions, progress and a thinking state):
+  - on connect: `session` (`sessionId`), then `progress` (`exchange`, `questionIndex` 0-based,
+    `questionCount`, `followUps`, `lastReply` for a resumed room);
+  - per turn: `state: thinking` when the utterance is flushed; `turn` (`heard`, `action`, `reply`
+    and the progress the turn moves to) after the decision and before the audio; `state: listening`
+    once the audio is sent and the turn saved, which is also the end-of-reply marker. An ending turn
+    closes with 1000 instead of `listening`;
+  - on failure: `{"type":"error","message":"Sorry, something went wrong — could you repeat that?"}`.
+    A `turn` frame followed by `error` was not committed.
+  `heard` and `reply` are sent only to the candidate's own socket and are never logged.
+  `VoiceWebSocketHandlerFramesTest` pins the order for success, failure before and after the
+  decision, the ending turn and a resume. Full client-facing detail: `docs/API_CONTRACT.md` §9.
 
 ---
 

@@ -118,7 +118,8 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
         AtomicReference<InterviewSessionState> stateRef = new AtomicReference<>(state);
         UtteranceBuffer utteranceBuffer = new UtteranceBuffer(voiceActivityDetector);
 
-        return sendSessionAck(session, state.sessionId())
+        return sendText(session, ClientMessages.session(state.sessionId()))
+                .then(sendText(session, ClientMessages.progress(state)))
                 .then(session.receive()
                         .concatMap(message -> handleIncomingAudioChunk(session, message, stateRef, utteranceBuffer, questionSetId))
                         .then())
@@ -129,8 +130,9 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
                         signalType, stateRef.get().sessionId(), stateRef.get().turnCount()));
     }
 
-    private Mono<Void> sendSessionAck(WebSocketSession session, String sessionId) {
-        return session.send(Mono.just(session.textMessage("{\"sessionId\":\"" + sessionId + "\"}")));
+    /** Deferred, so the frame is built when it is sent, in pipeline order. */
+    private Mono<Void> sendText(WebSocketSession session, String json) {
+        return session.send(Mono.fromSupplier(() -> session.textMessage(json)));
     }
 
     private String extractQueryParam(WebSocketSession session, String name) {
@@ -155,7 +157,8 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
 
         byte[] utteranceWav = utteranceBuffer.flushAsWav();
         TurnTimer timer = new TurnTimer(questionSetId, stateRef.get().turnCount() + 1);
-        return whisperClient.transcribe(utteranceWav)
+        return sendText(session, ClientMessages.thinking())
+                .then(whisperClient.transcribe(utteranceWav))
                 .doOnNext(transcript -> timer.sttDone())
                 .flatMap(transcript -> processTurn(session, transcript, stateRef, questionSetId, timer))
                 // One failed utterance (Whisper/Groq/Piper down, a bad transcription) shouldn't
@@ -175,8 +178,7 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
     }
 
     private Mono<Void> sendFallbackMessage(WebSocketSession session) {
-        return session.send(Mono.just(session.textMessage(
-                "{\"type\":\"error\",\"message\":\"Sorry, something went wrong — could you repeat that?\"}")));
+        return sendText(session, ClientMessages.error());
     }
 
     private Mono<Void> processTurn(WebSocketSession session, String transcript,
@@ -193,14 +195,18 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
         // successfully.
         return turnDecisionService.decideNextTurn(transcript, current)
                 .doOnNext(decision -> timer.decisionDone())
-                .flatMap(decision -> textToSpeechStreamer.speak(session, decision.responseText(), timer::audioSent)
+                .flatMap(decision -> sendText(session, ClientMessages.turn(current, transcript, decision))
+                        .then(textToSpeechStreamer.speak(session, decision.responseText(), timer::audioSent))
                         .doOnSuccess(v -> timer.audioDone())
                         .then(saveTurn(current, transcript, decision, stateRef))
                         .doOnSuccess(v -> {
                             timer.saved();
                             log.info(timer.successLine(decision.action()));
                         })
-                        .then(closeIfInterviewEnded(session, decision, stateRef, questionSetId)))
+                        // An ending turn closes the socket instead: the close (1000) is its end marker.
+                        .then("end".equalsIgnoreCase(decision.action())
+                                ? closeIfInterviewEnded(session, decision, stateRef, questionSetId)
+                                : sendText(session, ClientMessages.listening())))
                 .then();
     }
 

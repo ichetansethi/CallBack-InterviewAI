@@ -4,7 +4,7 @@ Everything the UI can reach goes through the gateway at `http://localhost:8080`:
 
 **Sources.** The route list comes from `gateway/src/main/resources/application.yml`. Every endpoint was called through the gateway against the running `docker compose` stack on 2026-11-29 (captured at commit `a4364f0` plus working-tree changes that were later committed as `fcb4a2a`/`ac8a876`/`fcd35a3`; those commits touch logging, a resume storage-path setting and test scripts only, not the HTTP or WebSocket contract). §2 CORS describes the gateway change made after the capture; it was verified live on the rebuilt gateway container. Sample responses are real captures. IDs, emails and tokens are replaced with placeholders such as `<jdId>`. Long text is trimmed with `…`.
 
-**How each status code was confirmed:** ✅ = seen live through the gateway. 📖 = read from the code but not triggered (it needs a dependency to fail, or the trigger costs too much). Anything not confirmed is listed in [What could not be confirmed](#what-could-not-be-confirmed).
+**How each status code was confirmed:** ✅ = seen live through the gateway. 🧪 = covered by automated tests but not yet seen live. 📖 = read from the code but not triggered (it needs a dependency to fail, or the trigger costs too much). Anything not confirmed is listed in [What could not be confirmed](#what-could-not-be-confirmed).
 
 ---
 
@@ -445,22 +445,57 @@ There is no separate session id. The interview is identified by **(user, questio
 
 ### Server → client messages
 
-There are exactly three kinds. None has a common envelope, so tell them apart as shown.
+Binary frames are reply audio; every text frame is JSON with a `type` field. The text frames were
+added after the live capture (voice-orchestrator `ClientMessages`) and are 🧪: covered by
+`ClientMessagesTest` and `VoiceWebSocketHandlerFramesTest`, which drive the real handler, utterance
+buffer and TTS streamer with stubbed whisper, Groq and Piper. The audio and the `error` frame are ✅.
 
-**1. Session ack: text frame, sent once, right after a successful connect** ✅
+| `type` | When | Fields |
+|---|---|---|
+| `session` | Once, right after connect | `sessionId` |
+| `progress` | Right after `session`, on every connect including a resume | `exchange`, `questionIndex`, `questionCount`, `followUps`, `lastReply` |
+| `state` | `"thinking"` as soon as an utterance is complete; `"listening"` once a reply has been fully sent and saved | `state` |
+| `turn` | After the decision, **before** the reply audio | `exchange`, `heard`, `action`, `reply`, `questionIndex`, `questionCount`, `followUps` |
+| `error` | The turn failed | `message` |
+
+Field meanings:
+- `exchange`: committed exchanges so far. In a `turn` frame, the number this turn will be (1 for the opener).
+- `questionIndex`: **0-based** index of the prepared question being discussed; `questionCount` is how many there are (0 for a session without prepared questions, where `questionIndex` is always 0). Show "Question `questionIndex + 1` of `questionCount`".
+- `followUps`: follow-ups already asked on the current question (at most 2).
+- `action`: `advance` (moved to a new question; the opener is also `advance`), `follow_up` (same question, probing), or `end`.
+- `heard`: what speech-to-text made of the candidate's answer, for a "we heard: …" line. It can be wrong (Whisper once heard "idempotent" as "eat empotent").
+- `reply`: the interviewer's full reply, for captions. The audio frames speak exactly this text, one sentence per frame.
+- `lastReply` (in `progress`): the last interviewer reply, or `null` on a fresh interview. On a resume, show it as the pending question.
+
+**1. Session: sent once, right after a successful connect** 🧪 (the frame itself is ✅; the `type` field is new)
 ```json
-{"sessionId":"user@example.com::<questionSetId>"}
+{"type":"session","sessionId":"user@example.com::<questionSetId>"}
 ```
-It has no `type` field. Detect it by the presence of `sessionId`. The value contains the user's email, so do not log it or send it to analytics. The client needs nothing from it.
+The value contains the user's email, so do not log it or send it to analytics. The client needs nothing from it.
 
-**2. Interviewer speech: binary frames** ✅
+**2. Progress: right after `session`** 🧪
+```json
+{"type":"progress","exchange":3,"questionIndex":1,"questionCount":7,"followUps":1,"lastReply":"Could you give an example?"}
+```
+
+**3. Interviewer speech: binary frames** ✅
 - Each binary frame is a **complete, self-contained WAV file** (44-byte RIFF header plus PCM) holding **one sentence**. Live: `RIFF/WAVE, PCM, 1 channel, 22,050 Hz, 16-bit`. The rate comes from the Piper voice model, so **read it from the header**; do not hard-code it.
 - A reply is 1..N frames, one per sentence, sent in order as each is synthesized. Live replies were 2 frames (76 KB + 455 KB) and 3 frames (57 + 61 + 40 KB). The first frame arrived about 3 s after the end of the candidate's utterance.
 - Frames can be large: one sentence ≈ 44 KB per second of speech, and 300 KB+ is common. The gateway allows up to 2 MB per frame in this direction. Set the client's max message size accordingly (the browser `WebSocket` has no such limit).
 - Play the frames back to back, in order: decode each with `AudioContext.decodeAudioData`, then queue the results.
-- **There is no "reply finished" marker.** The client cannot know how many sentences are coming. The reference script treats 6 s with no new frame as end of reply. A UI should keep the mic live and let the queued frames finish playing.
+- **End of reply:** `{"type":"state","state":"listening"}` follows the last frame of a reply 🧪. After an `end` turn the socket closes with 1000 instead. (Before these frames existed, the only option was to treat about 6 s with no new frame as the end.)
 
-**3. Turn failure: text frame** ✅ (confirmed in the gateway logs from a concurrent run; message text from the code)
+**4. One turn, in order** 🧪
+```text
+{"type":"state","state":"thinking"}          utterance complete; reply ~4-6 s away
+{"type":"turn","exchange":4,"heard":"I'd start with EXPLAIN ANALYZE…","action":"follow_up",
+ "reply":"Could you walk me through…","questionIndex":1,"questionCount":7,"followUps":1}
+<binary WAV> … <binary WAV>                   one per sentence of `reply`
+{"type":"state","state":"listening"}         reply done, turn saved
+```
+A `turn` frame is **not committed until `listening` follows it**. If an `error` frame comes instead (speech synthesis or the save failed after the decision), the turn was discarded: revert to the progress before it. A failure before the decision is just `thinking` then `error`.
+
+**5. Turn failure** ✅ (confirmed in the gateway logs from a concurrent run; message text from the code)
 ```json
 {"type":"error","message":"Sorry, something went wrong — could you repeat that?"}
 ```
@@ -504,18 +539,15 @@ A browser cannot read that 429: it fires `onerror`, then `onclose` with **1006**
 ### Reconnects and resume
 
 - The interview lives in Redis under (user, questionSetId) for **2 hours after its last committed turn** (the timer restarts on every turn). Reconnecting within that window with the same `token` user and `questionSetId` **resumes at the same question**. The ack's `sessionId` is the same as before.
-- **On resume the server does not repeat the current question.** As on a fresh connect, it waits silently for the candidate to speak. The client has no text of the pending question (see below), so either keep the last reply's audio and replay it locally, or prompt the user to continue.
+- **On resume the server does not repeat the current question.** As on a fresh connect, it waits silently for the candidate to speak. The `progress` frame's `lastReply` 🧪 carries the pending question's text, so show it and prompt the user to answer.
 - Closing the socket without an `end` decision does **not** create a history entry. After 2 h idle the interview is lost.
 - After an interview has ended (code 1000), connecting again with the same `questionSetId` **starts a brand-new interview** from the greeting.
 
 ### What the WebSocket does *not* send
 
-- **No question text.** The interviewer's words arrive only as audio. The prepared questions are available from `GET /questions/{id}`, but the interviewer rephrases them, adds follow-ups (up to 2 per question), and **the current question index is never sent**.
-- **No progress** (question N of M, follow-up count).
-- **No live transcript** of either the candidate (Whisper output) or the interviewer.
-- **No turn or "thinking" events.** The only signals are binary audio, the single error frame, and the close.
-
-Everything text-based is available only **after** the interview ends, from `GET /sessions/{id}`. A live caption, progress bar or "question 3 of 7" display therefore cannot be built on the current contract.
+- **The prepared question's original wording.** The interviewer rephrases it; `reply` is what was actually said. The prepared questions are available from `GET /questions/{id}`, in the order `questionIndex` counts.
+- **Live (partial) transcript while the candidate is still speaking.** `heard` arrives once per utterance, after it is complete.
+- **Feedback or scores.** Those come only after the interview ends, from `GET /sessions/{id}`.
 
 ### Interview length
 
@@ -529,7 +561,7 @@ With `N` prepared questions, the server allows at most `1 + 3N` exchanges: an op
 2. `POST /jd` and `POST /resumes`.
 3. `POST /compatibility/analyze` → poll `GET /compatibility/{id}` until `COMPLETED` or `FAILED` (minutes).
 4. `POST /questions/generate` with `jdId` (+ `compatibilityAnalysisId` once `COMPLETED`) → seconds.
-5. Open `ws://…/voice/session?token=…&questionSetId=…` → wait for the ack → stream 16 kHz mono s16le continuously → the user speaks first → play WAV frames as they arrive → on `{"type":"error"}`, ask the user to repeat → on close 1000, go to step 6.
+5. Open `ws://…/voice/session?token=…&questionSetId=…` → wait for `session` and `progress` (show "Question 1 of N", or `lastReply` on a resume) → stream 16 kHz mono s16le continuously → the user speaks first → on `thinking`, show a thinking indicator → on `turn`, show the caption, "we heard", and the new progress → play WAV frames as they arrive → on `listening`, back to "your turn" → on `error`, revert any uncommitted `turn` and ask the user to repeat → on close 1000, go to step 6.
 6. Poll `GET /sessions` for the new entry → `GET /sessions/{id}` until `feedback` is non-null, giving up after about 90 s (§8).
 
 ---
@@ -553,3 +585,4 @@ With `N` prepared questions, the server allows at most `1 + 3N` exchanges: an op
 15. **List ordering** for `GET /jd`, `/resumes`, `/questions` and `/sessions`. There is no `ORDER BY` in the controllers or services, so the order is unspecified.
 16. **Analysis timing.** It depends on the machine and on where Ollama runs. The 2 min 36 s figure is from one run with host Ollama.
 17. **Environment note.** At test time the stack's `.env` pointed compatibility-service at the host's Ollama (`OLLAMA_BASE_URL=http://host.docker.internal:11434`), which was not running, so the first analysis failed with the embedding error shown in §6. Host Ollama was started temporarily to capture the completed analysis and stopped afterwards. No code or config was changed.
+18. **The text frames (`session` with `type`, `progress`, `state`, `turn`) in a live run.** Added after the capture; covered by `VoiceWebSocketHandlerFramesTest` through the real handler with stubbed whisper, Groq and Piper, not yet seen through the gateway.
