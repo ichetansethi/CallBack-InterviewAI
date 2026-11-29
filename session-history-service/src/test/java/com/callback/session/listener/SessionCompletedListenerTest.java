@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Proves the listener stage end to end against the real local broker (docker-compose's
- * callback-kafka on localhost:9092), real Postgres and — for the one event with candidate
+ * compose's kafka on localhost:9092), real Postgres and — for the one event with candidate
  * answers — real Groq. Events are sent as raw JSON strings, exactly as a producer in another
  * service would, rather than serialized from this service's own DTO class.
  *

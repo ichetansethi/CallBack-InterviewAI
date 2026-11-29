@@ -101,8 +101,12 @@ def sh(*args, input_text=None):
     return subprocess.run(args, check=True, capture_output=True, text=True, input=input_text).stdout
 
 
+# Compose names containers <project>-<service>-1, so address them by service via the repo's compose file.
+COMPOSE = ("docker", "compose", "-f", str(Path(__file__).resolve().parent.parent / "docker-compose.yml"), "exec", "-T")
+
+
 def psql(db, sql):
-    return sh("docker", "exec", "-i", "callback-postgres", "psql", "-U", "callback_admin", "-d", db, "-v",
+    return sh(*COMPOSE, "postgres", "psql", "-U", "callback_admin", "-d", db, "-v",
               "ON_ERROR_STOP=1", "-q", input_text=sql)
 
 
@@ -114,7 +118,7 @@ def speak_pcm(text, workdir):
 
 
 def redis_state(key):
-    raw = sh("docker", "exec", "callback-redis", "redis-cli", "GET", key).strip()
+    raw = sh(*COMPOSE, "redis", "redis-cli", "GET", key).strip()
     return json.loads(raw) if raw else None
 
 
@@ -257,7 +261,7 @@ def report(mode, log, errors, closed):
 
 
 def cleanup(email, qset, key):
-    sh("docker", "exec", "callback-redis", "redis-cli", "DEL", key)
+    sh(*COMPOSE, "redis", "redis-cli", "DEL", key)
     for db, sql in [
         ("callback_question", f"DELETE FROM interview_question WHERE question_set_id='{qset}';"
                               f"DELETE FROM question_set WHERE id='{qset}';"),

@@ -677,7 +677,7 @@ turn-decision:
 ```
 
 - `spring.data.redis.host`/`port` — targets the `redis:7-alpine` container added by
-  `docker-compose.yml` in the same commit (container name `callback-redis`, port-mapped
+  `docker-compose.yml` in the same commit (compose service `redis`, port-mapped
   `127.0.0.1:6379:6379`; `REDIS_HOST` / `REDIS_PORT` override it, and compose sets `REDIS_HOST=redis`).
   No password configured — an unauthenticated Redis, which is why the host port is bound to loopback
   only: acceptable for local dev, not for a LAN.
@@ -695,7 +695,7 @@ turn-decision:
 - `services.question-service.base-url` — same `@Value`-into-`WebClient` pattern, injected into
   `QuestionServiceClient`. It is `${QUESTION_SERVICE_URL:http://localhost:8084}`, the same variable
   name the gateway and the other services use for question-service.
-- `spring.kafka.bootstrap-servers` — `${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}`: docker-compose's `callback-kafka` host listener by default,
+- `spring.kafka.bootstrap-servers` — `${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}`: docker-compose's `kafka` host listener by default,
   and compose sets `kafka:29092`, the in-network listener (`localhost:9092` inside a container is the container itself).
   `spring.kafka.admin.*` bounds startup-time topic creation (see "Hand-off to
   session-history-service"). `session-history.kafka.topic` is the topic name, shared by the
