@@ -1,5 +1,7 @@
 package com.callback.voice.turn;
 
+import com.callback.ai.call.ModelCallTimeout;
+import com.callback.ai.groq.GroqRateLimitException;
 import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import com.callback.voice.DTO.InterviewQuestionDto;
 import com.callback.voice.DTO.TurnDecision;
@@ -15,12 +17,6 @@ import reactor.core.scheduler.Schedulers;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -28,8 +24,8 @@ import java.util.stream.Collectors;
  * Decides whether to ask a follow-up or advance to the next prepared question, using function
  * calling: same single-tool-exchange discipline as compatibility-service's CompatibilityScorer and
  * question-service's QuestionGenerationService (bounded retries + a hard per-call timeout guarding
- * against tool-call loops). Duplicated rather than shared as a library, matching those services'
- * own precedent.
+ * against tool-call loops). The timeout and the 429 handling come from common-ai; the turn budget
+ * below is specific to this service.
  *
  * <p>Every attempt for one turn shares a single time budget (maxTurnDuration, 20s by default): the
  * candidate is waiting in silence on a live connection, and a turn that stalled ~40s on Groq 429s
@@ -54,15 +50,6 @@ public class TurnDecisionService {
      * tool-call repetition loop hanging the exchange indefinitely. */
     private static final Duration MODEL_CALL_TIMEOUT = Duration.ofSeconds(30);
 
-    private static final ExecutorService MODEL_CALL_EXECUTOR = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "turn-decision-model-call");
-        t.setDaemon(true);
-        return t;
-    });
-
-    private static final Duration[] RATE_LIMIT_FALLBACK_DELAYS = {
-            Duration.ofSeconds(2), Duration.ofSeconds(4), Duration.ofSeconds(8)
-    };
     private static final Duration MODEL_MISTAKE_RETRY_DELAY = Duration.ofMillis(300);
     /** Don't start an attempt with less than this left — it couldn't complete a tool-call exchange anyway. */
     private static final Duration MIN_ATTEMPT_TIME = Duration.ofSeconds(2);
@@ -140,9 +127,9 @@ public class TurnDecisionService {
                 return decision;
             } catch (RuntimeException e) {
                 lastFailure = e;
-                GroqRateLimitException rateLimit = rateLimitCause(e);
+                GroqRateLimitException rateLimit = GroqRateLimitException.findIn(e);
                 Duration delay = rateLimit != null
-                        ? rateLimitDelay(rateLimit, rateLimitHits++)
+                        ? rateLimit.suggestedDelay(rateLimitHits++)
                         : MODEL_MISTAKE_RETRY_DELAY;
                 log.warn("Turn decision attempt {}/{} failed: {}", attempt, MAX_ATTEMPTS, e.toString());
                 if (remaining(deadline).minus(delay).compareTo(MIN_ATTEMPT_TIME) < 0) {
@@ -155,23 +142,6 @@ public class TurnDecisionService {
         }
         throw new IllegalStateException("Model failed to produce a valid turn decision after "
                 + MAX_ATTEMPTS + " attempts", lastFailure);
-    }
-
-    /** Groq's own Retry-After when it sent one — it knows its reset window better than a guess. */
-    private static Duration rateLimitDelay(GroqRateLimitException e, int previousHits) {
-        return e.retryAfter() != null
-                ? e.retryAfter()
-                : RATE_LIMIT_FALLBACK_DELAYS[Math.min(previousHits, RATE_LIMIT_FALLBACK_DELAYS.length - 1)];
-    }
-
-    /** The 429 surfaces from inside Spring AI's call, possibly wrapped — look through the cause chain. */
-    private static GroqRateLimitException rateLimitCause(Throwable t) {
-        for (Throwable c = t; c != null; c = c.getCause()) {
-            if (c instanceof GroqRateLimitException r) {
-                return r;
-            }
-        }
-        return null;
     }
 
     private static Duration remaining(long deadlineNanos) {
@@ -188,25 +158,9 @@ public class TurnDecisionService {
     }
 
     /** Capped by both MODEL_CALL_TIMEOUT and whatever is left of the turn budget. */
-    private <T> T callWithTimeout(Duration remainingBudget, Supplier<T> modelCall) {
+    private static <T> T callWithTimeout(Duration remainingBudget, Supplier<T> modelCall) {
         Duration timeout = remainingBudget.compareTo(MODEL_CALL_TIMEOUT) < 0 ? remainingBudget : MODEL_CALL_TIMEOUT;
-        Future<T> future = MODEL_CALL_EXECUTOR.submit(modelCall::get);
-        try {
-            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new IllegalStateException("Model call exceeded " + timeout.toMillis()
-                    + "ms (turn budget, or a runaway tool-call loop)", e);
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException re) {
-                throw re;
-            }
-            throw new IllegalStateException("Model call failed", cause);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting for model call", e);
-        }
+        return ModelCallTimeout.call(timeout, modelCall);
     }
 
     static String buildTurnPrompt(String transcript, InterviewSessionState state) {

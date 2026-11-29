@@ -316,10 +316,10 @@ public TurnDecisionService(ChatClient.Builder chatClientBuilder) {
 - **Single-tool-per-exchange discipline**: the system prompt instructs *"Respond only via a tool
   call, never in plain text: call submitTurnDecision exactly once."* `TurnDecisionRecorder`
   exposes exactly one `@Tool`-annotated method, `submitTurnDecision(action, responseText)` — a
-  fresh instance is created per attempt, never reused across retries. This deliberately duplicates
-  (rather than shares as a library) the same discipline used by compatibility-service's
-  `CompatibilityScorer` and question-service's `QuestionGenerationService` — see
-  [[local_model_reliability_findings]].
+  fresh instance is created per attempt, never reused across retries. The same discipline is used by
+  compatibility-service's `CompatibilityScorer` and question-service's
+  `QuestionGenerationService` — see [[local_model_reliability_findings]]. The call timeout
+  (`ModelCallTimeout`) and 429 handling come from the shared `common-ai` module.
 - Failure modes that trigger a retry: the model doesn't call the tool at all
   (`IllegalStateException("Model did not call submitTurnDecision")`), calls it with a blank
   `responseText`, or returns an `action` outside `{follow_up, advance, end}` (case-insensitive) —
@@ -724,7 +724,6 @@ Whisper/Piper/Groq and no reactive WebSocket integration test of `VoiceWebSocket
 | `SessionCompletedPublisherBrokerDownTest` | Broker unreachable → publish fails in ~5s (bounded `max.block.ms`) and the transcript stays in Redis |
 | `TurnDecisionPromptTest` | Opening prompt says nothing has been asked and offers only Q1; later prompts show the already-asked question and the next one; LAST flag appears only once the last question has been asked |
 | `TurnDecisionServiceTest` | **Real Groq**: opener asks Q1 and leaves the cursor on it; a complete answer advances to Q2 instead of re-asking Q1; answering the last question ends the interview; at the follow-up cap a vague answer advances (count resets) instead of probing again; the last question at its cap ends |
-| `ChatModelErrorHandlingConfigTest` | Copied from question-service: 429 Retry-After survives into `GroqRateLimitException`; other statuses keep Spring AI's default classification |
 | `TurnActionPolicyTest` | Every row of the allowed-actions table; cap resets on the next question; safety cap equals the worst-case final exchange and still stops a guard-bypassing history; no-questions sessions keep the fixed cap of 8 |
 | `TurnDecisionGuardTest` | Stub Groq scripted to break the rules: a 4th follow-up and an `advance` on the last question are rejected and the compliant retry accepted; a never-complying model can't get a disallowed action through; action normalised to lower case |
 | `TurnDecisionRateLimitTest` | Stub Groq through the real Spring AI client: short Retry-After waited out then succeeds; Retry-After beyond the budget fails in <1s; repeated 429s without Retry-After give up inside the budget |
@@ -816,7 +815,7 @@ this section still lacks — update or re-verify it the next time this pipeline 
     2026-09-30); that cap is now only a safety net, sized from the question count.
 11. **Turn-decision time budget** (`turn-decision.max-turn-duration`, 20s): all attempts for one
     turn, 429 waits included, share it. A 429 waits out Groq's Retry-After (kept by
-    `ChatModelErrorHandlingConfig`, copied from question-service) or 2s/4s/8s, only if the wait fits;
+    common-ai's `GroqErrorHandlingAutoConfiguration`) or 2s/4s/8s, only if the wait fits;
     otherwise the turn fails fast into the "could you repeat that?" fallback with the connection
     still open. Before this, a turn stalled ~40s on 429s and the connection dropped.
 12. **Tool parameter names depend on the parent pom's `-parameters` flag** (added 2026-09-30).

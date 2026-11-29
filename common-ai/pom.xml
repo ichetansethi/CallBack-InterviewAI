@@ -15,8 +15,9 @@
 
     <name>common-ai</name>
     <description>Shared Spring AI support for the services that call an LLM. Plain library jar,
-        auto-configured: depending on it registers a ChatClientCustomizer that logs token usage
-        for every ChatClient call.</description>
+        auto-configured: depending on it logs token usage for every ChatClient call and turns a
+        provider 429 into GroqRateLimitException carrying Retry-After. Also holds the model-call
+        timeout helper the services share.</description>
 
     <properties>
         <!-- Keep in step with the services that depend on this module. -->
@@ -39,6 +40,13 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-client-chat</artifactId>
+        </dependency>
+
+        <!-- Its SpringAiRetryProperties and default ResponseErrorHandler are what
+             GroqErrorHandlingAutoConfiguration extends and replaces. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-autoconfigure-retry</artifactId>
         </dependency>
 
         <dependency>

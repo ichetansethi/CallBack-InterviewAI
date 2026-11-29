@@ -7,7 +7,7 @@ calling — the model must call the `submitQuestions` tool rather than answer in
 
 Two failure modes get two separate retry mechanisms, deliberately not conflated:
 
-- **Provider rate limiting (HTTP 429):** handled by `ChatModelErrorHandlingConfig` +
+- **Provider rate limiting (HTTP 429):** handled by common-ai's `GroqErrorHandlingAutoConfiguration` +
   `RateLimitBackOffPolicy`, wrapping only the raw model call. Honors Groq's `Retry-After` header
   when it sends one (confirmed live: it does, as whole seconds); falls back to a fixed 2s/4s/8s
   exponential schedule otherwise. This is a provider-side condition, not a model mistake — waiting

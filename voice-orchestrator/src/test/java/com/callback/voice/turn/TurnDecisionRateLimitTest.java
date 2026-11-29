@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Proves TurnDecisionService's per-turn budget through the real Spring AI OpenAI client and the
- * copied ChatModelErrorHandlingConfig, against StubGroqServer — a real 429 can't be produced on
+ * common-ai GroqErrorHandlingAutoConfiguration, against StubGroqServer — a real 429 can't be produced on
  * demand.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)

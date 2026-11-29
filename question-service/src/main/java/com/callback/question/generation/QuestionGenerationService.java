@@ -1,5 +1,7 @@
 package com.callback.question.generation;
 
+import com.callback.ai.call.ModelCallTimeout;
+import com.callback.ai.groq.GroqRateLimitException;
 import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import com.callback.question.DTO.QuestionBatch;
 import org.slf4j.Logger;
@@ -10,12 +12,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /**
@@ -23,13 +19,13 @@ import java.util.function.Supplier;
  * instructed to call submitQuestions rather than emit free text, so the batch comes back as
  * structured data instead of something parsed out of prose. Same reliability shape as
  * compatibility-service's CompatibilityScorer (bounded retries and a hard per-call timeout
- * guarding against tool-call loops) — not shared as a library yet, but the duplication is
- * deliberate for now, not an oversight.
+ * guarding against tool-call loops). The timeout and the 429 handling come from common-ai; the
+ * retry policy itself stays here, since each service's budget differs.
  *
  * <p>Two independent failure modes get two independent retry mechanisms, deliberately not
  * conflated into one loop:
  * <ul>
- *   <li>A 429 from Groq (GroqRateLimitException, via ChatModelErrorHandlingConfig) is a provider
+ *   <li>A 429 from Groq (GroqRateLimitException, from common-ai's GroqErrorHandlingAutoConfiguration) is a provider
  *   rate limit, not a model mistake — retrying it needs to wait out the limit, not give the model
  *   another try. Handled by RATE_LIMIT_RETRY_TEMPLATE, scoped to that exception only, wrapping
  *   just the raw model call in callModel(). A spent daily quota (GroqQuotaExhaustedException)
@@ -72,12 +68,6 @@ public class QuestionGenerationService {
             .customBackoff(new RateLimitBackOffPolicy())
             .build();
 
-    private static final ExecutorService MODEL_CALL_EXECUTOR = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "question-generation-model-call");
-        t.setDaemon(true);
-        return t;
-    });
-
     private final ChatClient chatClient;
 
     public QuestionGenerationService(ChatClient.Builder chatClientBuilder) {
@@ -99,23 +89,7 @@ public class QuestionGenerationService {
     }
 
     private <T> T callWithTimeout(Supplier<T> modelCall) {
-        Future<T> future = MODEL_CALL_EXECUTOR.submit(modelCall::get);
-        try {
-            return future.get(MODEL_CALL_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new IllegalStateException(
-                    "Model call exceeded " + MODEL_CALL_TIMEOUT.toSeconds() + "s (likely a runaway tool-call loop)", e);
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException re) {
-                throw re;
-            }
-            throw new IllegalStateException("Model call failed", cause);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting for model call", e);
-        }
+        return ModelCallTimeout.call(MODEL_CALL_TIMEOUT, modelCall);
     }
 
     /**
