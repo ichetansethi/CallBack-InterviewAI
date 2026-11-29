@@ -822,9 +822,9 @@ this section still lacks — update or re-verify it the next time this pipeline 
 12. **Tool parameter names depend on the parent pom's `-parameters` flag** (added 2026-09-30).
     Without it Spring AI sends `@Tool` parameters to the model as `arg0`/`arg1`.
     `TurnDecisionRateLimitTest` used to assert the real names, but turn decisions no longer use
-    a tool (strict JSON-schema output since 2026-11-29), so nothing in this module checks the
-    flag any more; it still matters for the `@Tool` recorders in compatibility-service and
-    question-service.
+    a tool (strict JSON-schema output since 2026-11-29). The flag still matters for the `@Tool`
+    recorders in compatibility-service and question-service; compatibility-service's
+    `ToolParameterNamesTest` now fails the build if it is lost.
 
 ## Build and run (host and Docker)
 
