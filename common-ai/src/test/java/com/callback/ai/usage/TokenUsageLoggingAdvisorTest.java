@@ -19,6 +19,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @ExtendWith(OutputCaptureExtension.class)
 class TokenUsageLoggingAdvisorTest {
@@ -50,7 +51,7 @@ class TokenUsageLoggingAdvisorTest {
                 .content();
 
         assertThat(content).isEqualTo("ok");
-        assertThat(output).contains("llm_usage callSite=judge-requirement model=test-model "
+        assertThat(output).contains("llm_usage callSite=judge-requirement model=test-model outcome=ok "
                 + "promptTokens=120 completionTokens=30 totalTokens=150 durationMs=");
     }
 
@@ -62,7 +63,41 @@ class TokenUsageLoggingAdvisorTest {
 
         client.prompt().user("hi").call().content();
 
-        assertThat(output).contains("llm_usage callSite=unlabeled model=test-model tokens=unavailable");
+        assertThat(output).contains("llm_usage callSite=unlabeled model=test-model outcome=ok tokens=unavailable");
+    }
+
+    @Test
+    void aFailedCallLogsOutcomeErrorWithTheExceptionClassButNotItsMessageOrThePrompt(CapturedOutput output) {
+        ChatModel failing = new ChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                throw new IllegalStateException("HTTP 401 - Invalid API Key");
+            }
+        };
+        ChatClient client = ChatClient.builder(failing).defaultAdvisors(new TokenUsageLoggingAdvisor()).build();
+
+        assertThatThrownBy(() -> client.prompt()
+                .user("secret candidate answer")
+                .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "turn-decision"))
+                .call()
+                .content())
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(output).contains("llm_usage callSite=turn-decision model=")
+                .contains("outcome=error error=IllegalStateException durationMs=")
+                .doesNotContain("Invalid API Key")
+                .doesNotContain("secret candidate answer");
+    }
+
+    @Test
+    void theLineNeverContainsThePromptOrTheReply(CapturedOutput output) {
+        ChatClient client = ChatClient.builder(stubModel(new DefaultUsage(1, 1)))
+                .defaultAdvisors(new TokenUsageLoggingAdvisor()).build();
+
+        client.prompt().system("system secret").user("user secret").call().content();
+
+        assertThat(output).contains("llm_usage").doesNotContain("system secret").doesNotContain("user secret")
+                .doesNotContain("content=ok");
     }
 
     @Test

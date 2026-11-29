@@ -9,11 +9,13 @@ import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.core.Ordered;
 
 /**
- * Logs one INFO line per ChatClient call with the tokens it used, so Groq spend can be traced
- * back to the feature that caused it. Callers label the call with
+ * Logs one INFO line per ChatClient call: the feature (call site), model, outcome, tokens and
+ * duration, so Groq spend and latency can be traced back to the feature that caused them. Never
+ * the prompt or the reply. Callers label the call with
  * {@code .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "judge-requirement"))};
  * unlabeled calls log as {@value #UNLABELED}.
  *
@@ -21,8 +23,9 @@ import org.springframework.core.Ordered;
  * OpenAI chat model sends the tool result back in a second request and sums both requests'
  * usage (UsageCalculator), so a tool-calling call's line covers every round trip it made.
  *
- * <p>A call that throws (a 429, a timeout) logs nothing here: the provider returned no usage.
- * Each retry attempt that gets a response is its own line, because each one spent tokens.
+ * <p>A call that throws (a 429, a bad key, a timeout) logs {@code outcome=error} with the
+ * exception's class name only (its message can carry provider response text) and no token counts:
+ * the provider returned no usage. Each retry attempt is its own line.
  */
 public class TokenUsageLoggingAdvisor implements CallAdvisor {
 
@@ -34,24 +37,38 @@ public class TokenUsageLoggingAdvisor implements CallAdvisor {
     @Override
     public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
         long start = System.nanoTime();
-        ChatClientResponse response = chain.nextCall(request);
+        Object callSite = request.context().getOrDefault(CALL_SITE, UNLABELED);
+        ChatClientResponse response;
+        try {
+            response = chain.nextCall(request);
+        } catch (RuntimeException e) {
+            log.info("llm_usage callSite={} model={} outcome=error error={} durationMs={}",
+                    callSite, requestedModel(request), e.getClass().getSimpleName(),
+                    (System.nanoTime() - start) / 1_000_000);
+            throw e;
+        }
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
-        Object callSite = request.context().getOrDefault(CALL_SITE, UNLABELED);
         ChatResponse chatResponse = response.chatResponse();
         ChatResponseMetadata metadata = chatResponse == null ? null : chatResponse.getMetadata();
         Usage usage = metadata == null ? null : metadata.getUsage();
-        String model = metadata == null ? null : metadata.getModel();
+        String model = metadata == null || metadata.getModel() == null || metadata.getModel().isEmpty()
+                ? requestedModel(request) : metadata.getModel();
 
         if (usage == null || usage.getTotalTokens() == null || usage.getTotalTokens() == 0) {
-            log.info("llm_usage callSite={} model={} tokens=unavailable durationMs={}",
+            log.info("llm_usage callSite={} model={} outcome=ok tokens=unavailable durationMs={}",
                     callSite, model, elapsedMs);
         } else {
-            log.info("llm_usage callSite={} model={} promptTokens={} completionTokens={} totalTokens={} durationMs={}",
+            log.info("llm_usage callSite={} model={} outcome=ok promptTokens={} completionTokens={} totalTokens={} durationMs={}",
                     callSite, model, usage.getPromptTokens(), usage.getCompletionTokens(),
                     usage.getTotalTokens(), elapsedMs);
         }
         return response;
+    }
+
+    private static String requestedModel(ChatClientRequest request) {
+        ChatOptions options = request.prompt().getOptions();
+        return options == null ? null : options.getModel();
     }
 
     @Override

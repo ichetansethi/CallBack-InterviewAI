@@ -154,13 +154,16 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
         }
 
         byte[] utteranceWav = utteranceBuffer.flushAsWav();
+        TurnTimer timer = new TurnTimer(questionSetId, stateRef.get().turnCount() + 1);
         return whisperClient.transcribe(utteranceWav)
-                .flatMap(transcript -> processTurn(session, transcript, stateRef, questionSetId))
+                .doOnNext(transcript -> timer.sttDone())
+                .flatMap(transcript -> processTurn(session, transcript, stateRef, questionSetId, timer))
                 // One failed utterance (Whisper/Groq/Piper down, a bad transcription) shouldn't
                 // tear down the whole interview connection — log it, tell the candidate, and wait
                 // for the next one. Turn state was never committed for this attempt (see
                 // processTurn), so the candidate's next utterance is answering the same question.
                 .onErrorResume(e -> {
+                    log.info(timer.failureLine(e));
                     log.error("Turn processing failed on session {}: {}", stateRef.get().sessionId(), e.toString());
                     return sendFallbackMessage(session)
                             .onErrorResume(sendFailure -> {
@@ -177,7 +180,8 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
     }
 
     private Mono<Void> processTurn(WebSocketSession session, String transcript,
-                                   AtomicReference<InterviewSessionState> stateRef, UUID questionSetId) {
+                                   AtomicReference<InterviewSessionState> stateRef, UUID questionSetId,
+                                   TurnTimer timer) {
         InterviewSessionState current = stateRef.get();
 
         // Commit only after the response has actually been synthesized and sent — not before
@@ -188,8 +192,14 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
         // deliberately not built here), only that the bytes were handed to the WebSocket
         // successfully.
         return turnDecisionService.decideNextTurn(transcript, current)
-                .flatMap(decision -> textToSpeechStreamer.speak(session, decision.responseText())
+                .doOnNext(decision -> timer.decisionDone())
+                .flatMap(decision -> textToSpeechStreamer.speak(session, decision.responseText(), timer::audioSent)
+                        .doOnSuccess(v -> timer.audioDone())
                         .then(saveTurn(current, transcript, decision, stateRef))
+                        .doOnSuccess(v -> {
+                            timer.saved();
+                            log.info(timer.successLine(decision.action()));
+                        })
                         .then(closeIfInterviewEnded(session, decision, stateRef, questionSetId)))
                 .then();
     }
