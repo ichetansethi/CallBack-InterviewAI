@@ -1,5 +1,6 @@
 package com.callback.question.generation;
 
+import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import com.callback.question.DTO.QuestionBatch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -131,6 +132,7 @@ public class QuestionGenerationService {
                 callWithTimeout(() -> callModel(() -> chatClient.prompt()
                         .system(buildSystemPrompt())
                         .user(buildUserPrompt(jobDescriptionText, uncoveredRequirements))
+                        .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "generate-questions"))
                         .tools(recorder)
                         .call()
                         .content()));

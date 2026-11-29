@@ -34,6 +34,12 @@
     <dependencies>
         <dependency>
             <groupId>com.callback</groupId>
+            <artifactId>common-ai</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.callback</groupId>
             <artifactId>common-security</artifactId>
             <version>${project.version}</version>
         </dependency>

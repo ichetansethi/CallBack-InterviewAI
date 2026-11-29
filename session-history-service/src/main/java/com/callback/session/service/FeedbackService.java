@@ -1,5 +1,6 @@
 package com.callback.session.service;
 
+import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import com.callback.session.DTO.GeneratedFeedback;
 import com.callback.session.DTO.QuestionFeedbackItem;
 import com.callback.session.DTO.TranscriptTurnDto;
@@ -82,6 +83,7 @@ public class FeedbackService {
                     what the candidate said for that question — never generic advice.
                     """)
                     .user(buildTranscriptPrompt(transcript))
+                    .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "generate-feedback"))
                     .call()
                     .entity(GeneratedFeedback.class);
             try {

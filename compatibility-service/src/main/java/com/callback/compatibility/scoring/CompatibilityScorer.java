@@ -1,5 +1,6 @@
 package com.callback.compatibility.scoring;
 
+import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -172,6 +173,7 @@ public class CompatibilityScorer {
 
                                 RESUME EVIDENCE RETRIEVED FOR THIS REQUIREMENT:
                                 %s""".formatted(re.requirement(), evidenceText))
+                        .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "judge-requirement"))
                         .tools(recorder)
                         .call()
                         .content());
@@ -224,6 +226,7 @@ public class CompatibilityScorer {
 
                                 PER-REQUIREMENT EVIDENCE:
                                 %s""".formatted(jdText, evidenceBlock))
+                        .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "score-compatibility"))
                         .tools(recorder)
                         .call()
                         .content());

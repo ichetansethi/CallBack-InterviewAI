@@ -1,5 +1,6 @@
 package com.callback.voice.turn;
 
+import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import com.callback.voice.DTO.InterviewQuestionDto;
 import com.callback.voice.DTO.TurnDecision;
 import com.callback.voice.session.InterviewSessionState;
@@ -114,6 +115,7 @@ public class TurnDecisionService {
                                 submitTurnDecision exactly once.
                                 """)
                         .user(buildTurnPrompt(transcript, state))
+                        .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "turn-decision"))
                         .tools(recorder)
                         .call()
                         .content());
