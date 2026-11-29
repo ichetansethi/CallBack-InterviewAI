@@ -95,6 +95,35 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/jd \
   -d '{"role":"Backend Engineer","rawText":"Java 21, Spring Boot, Kafka, PostgreSQL."}'   # 201
 ```
 
+## Cost and latency
+
+Every model call logs one `llm_usage` line (feature, model, outcome, tokens, duration), and every
+spoken turn logs one `voice_turn` line with its stage timings. Neither ever contains prompt,
+transcript or reply text. To see them:
+
+```bash
+docker compose logs compatibility-service voice-orchestrator session-history-service | grep -E 'llm_usage|voice_turn'
+```
+
+Measured on 2026-11-29 (Groq `openai/gpt-oss-120b`, the Compose stack on a Mac):
+
+- **A 14-exchange interview costs about 20–22k tokens.** That's about 18k for the turn decisions
+  (one call per exchange, 1.1–1.8k tokens each, growing as the conversation gets longer) plus
+  2.5–4.5k for the feedback at the end. A 22-exchange interview came to about 38k.
+- **One compatibility analysis costs roughly 27–37k tokens** for a JD with 12 requirements: about
+  600 to extract the requirements, 3 judging calls per requirement at about 700–940 tokens each,
+  and 1–2k to score. This is an estimate from per-call measurements, not yet a full end-to-end run;
+  analyses grow with the number of requirements in the JD.
+- **Reply time is about 4.3 s** (median) from the end of the candidate's pause to the first reply
+  audio, plus the 1.5 s of silence that ends a turn. Of that, about 2.3 s is speech-to-text
+  (whisper on the CPU in Docker), 1.0 s is the Groq call and 0.8 s is text-to-speech for the first
+  sentence. Running whisper natively on the host (see below) is the biggest saving.
+
+Groq's free tier has per-minute and per-day token limits, so a few interviews and analyses in one
+day can use up the daily allowance. When that happens, a turn gets a "could you repeat that?" reply
+and nothing is lost from the interview, but feedback for an interview that ends then may not be
+generated.
+
 ## Troubleshooting
 
 ### Port already in use

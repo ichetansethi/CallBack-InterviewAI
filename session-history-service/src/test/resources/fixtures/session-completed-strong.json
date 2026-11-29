@@ -1,0 +1,129 @@
+{
+ "sessionId": "c0a4d9c1-8a96-4dca-a396-7f417e36d347",
+ "ownerEmail": "fixture@example.com",
+ "questionSetId": "1e90eb99-d314-4622-9d9d-3ad316027683",
+ "transcript": [
+  {
+   "speaker": "CANDIDATE",
+   "text": " Hi, I'm ready to start.\n",
+   "questionRationale": null,
+   "turnIndex": 0
+  },
+  {
+   "speaker": "COACH",
+   "text": "Hello, thank you for joining. Let's start. Question 1: How do you decide how many partitions a Kafka topic needs?",
+   "questionRationale": "harness",
+   "turnIndex": 1
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " I size partitions from target throughput divided by per consumer throughput, for a topic at\n 50 MB a second with consumers doing 10H, that is 5, and I double it for headroom because\n adding partitions later breaks key ordering.\n",
+   "questionRationale": null,
+   "turnIndex": 2
+  },
+  {
+   "speaker": "COACH",
+   "text": "Thanks for that. Next question: How would you tune a slow PostgreSQL query?",
+   "questionRationale": "harness",
+   "turnIndex": 3
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " I start with Explain Analyze to find where the time goes.\n Last quarter a report did a sequential scan over 40 million rows, a composite index on\n account ID and created a cut it from 12 seconds to 80 milliseconds, at the cost of slower\n rights.\n",
+   "questionRationale": null,
+   "turnIndex": 4
+  },
+  {
+   "speaker": "COACH",
+   "text": "Thanks for that explanation. Next question: How do you version a public REST API?",
+   "questionRationale": "harness",
+   "turnIndex": 5
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " I put the version in the URL path, like V1 and V2, because it is visible and easy to\n root.\n I only bump the major version for breaking changes, and I keep the old one for 6 months\n with a deprecation header.\n",
+   "questionRationale": null,
+   "turnIndex": 6
+  },
+  {
+   "speaker": "COACH",
+   "text": "Tell me about an on-call incident you handled.",
+   "questionRationale": "harness",
+   "turnIndex": 7
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " Our payment queue backed up at 2am because a consumer was stuck on a poison message.\n I paged the team, moved the message to a dead letter topic, and restarted the consumer,\n which cleared 90,000 messages in 10 minutes.\n Afterwards we added a retry limit and an alert on consumer lag.\n",
+   "questionRationale": null,
+   "turnIndex": 8
+  },
+  {
+   "speaker": "COACH",
+   "text": "Describe a disagreement with a product manager.",
+   "questionRationale": "harness",
+   "turnIndex": 9
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " A product manager wanted to ship a feature without the item potency checks.\n I showed the double charge risk with numbers from our logs, proposed shipping behind a\n flag with the checks, and we agreed on a one-week delay, it shipped cleanly.\n",
+   "questionRationale": null,
+   "turnIndex": 10
+  },
+  {
+   "speaker": "COACH",
+   "text": "Thanks for sharing. Next question: How would you design a new payments microservice?",
+   "questionRationale": "harness",
+   "turnIndex": 11
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " I would split it into an orders API and a ledger service, with the ledger as the source of\n truth and an item potency key on every request.\n Payments would be asynchronous through Kafka, using the outbox pattern so events are never\n lost.\n",
+   "questionRationale": null,
+   "turnIndex": 12
+  },
+  {
+   "speaker": "COACH",
+   "text": "Could you elaborate on how you would ensure data consistency and handle failures between the orders API and the ledger service\u2014for example, what transaction model, idempotency strategy, or compensation mechanisms would you use?",
+   "questionRationale": "harness",
+   "turnIndex": 13
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " To add, I would use a reconciliation job against the provider every night and keep\n card data out of our systems entirely.\n",
+   "questionRationale": null,
+   "turnIndex": 14
+  },
+  {
+   "speaker": "COACH",
+   "text": "Could you explain which transaction model you would use between the orders API and the ledger service and how you would ensure idempotency or compensation for failed operations?",
+   "questionRationale": "harness",
+   "turnIndex": 15
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " To add, I would use a reconciliation job against the provider every night and keep\n card data out of our systems entirely.\n",
+   "questionRationale": null,
+   "turnIndex": 16
+  },
+  {
+   "speaker": "COACH",
+   "text": "Thanks for your answer. Next question: Which alerts would you set up for a Spring Boot service?",
+   "questionRationale": "harness",
+   "turnIndex": 17
+  },
+  {
+   "speaker": "CANDIDATE",
+   "text": " I would alert on page 99 latency, error rate, consumer lag and connection pool saturation,\n each with a runbook link, I page only on symptoms users feel, and send the rest to a ticket queue.\n",
+   "questionRationale": null,
+   "turnIndex": 18
+  },
+  {
+   "speaker": "COACH",
+   "text": "Thank you for your answers. That concludes our interview.",
+   "questionRationale": null,
+   "turnIndex": 19
+  }
+ ],
+ "startedAt": "2026-11-29T15:08:09.082552508Z",
+ "endedAt": "2026-11-29T15:10:34.681451964Z"
+}
