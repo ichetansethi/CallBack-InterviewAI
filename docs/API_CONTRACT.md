@@ -491,7 +491,15 @@ The gateway completes the WebSocket upgrade (HTTP 101) before contacting voice-o
 | 1009 ✅ | `Max frame length of 65536 has been exceeded.` | A client frame larger than 64 KB | Bug: send smaller frames |
 | 1011 📖 | (empty) | Setup failed after the token check: question-service unreachable or erroring, Redis down, the token rejected by question-service, or an error while finishing an earlier ended interview's hand-off | Retry later |
 | 1002 ✅ | `Protocol error` | The gateway's upstream handshake failed. Seen for a wrong path (`/voice/other`); 📖 probably also when voice-orchestrator is down | Retry later; if the path is right, treat it as service unavailable |
-| 1006 | — | Network drop with no close frame (browser-generated) | Reconnect to resume |
+| 1006 | — | Network drop with no close frame (browser-generated). In a browser this is also what a handshake **429** (rate limit) or **403** (disallowed origin, §2) looks like | Reconnect to resume, **with backoff** |
+
+### Handshake rate limit
+
+The upgrade request goes through the same gateway rate limiter as REST: a bucket per user, burst 10, refilling at 5/s. Over the limit, the **handshake itself fails with HTTP 429** ✅: empty body, the `X-RateLimit-*` headers, `Access-Control-Allow-Origin` for an allowed origin, and no `Retry-After`. No socket is opened, and the voice service never sees the request.
+
+Live: 20 simultaneous upgrades from one user gave 15 opened sockets (the burst of 10 plus refills while the connections were being set up) and 5 × 429. A second burst of 20 straight after got 20 × 429. One attempt 3 s later went through.
+
+A browser cannot read that 429: it fires `onerror`, then `onclose` with **1006**, exactly like a network drop. So reconnect logic must **back off** (e.g. 1 s, 2 s, 4 s…), not retry in a tight loop, which would keep the bucket empty.
 
 ### Reconnects and resume
 
@@ -529,7 +537,7 @@ With `N` prepared questions, the server allows at most `1 + 3N` exchanges: an op
 ## What could not be confirmed
 
 1. **Gateway behaviour when a service is down** (502/503/504, its body, timeouts). Not tested, because stopping a container would have disrupted another interview running on the same stack.
-2. **Whether the `/voice` upgrade gets HTTP 429 when rate-limited**, or the limiter is skipped for upgrades. The limiter is configured as a default filter on all routes, but this was not triggered on the WebSocket.
+2. ~~Whether the `/voice` upgrade gets HTTP 429 when rate-limited~~. Now confirmed live: it does (§9, Handshake rate limit).
 3. **The failure close code 1011** for WebSocket setup errors (question-service down, Redis down). Read from code, not triggered.
 4. **The `{"type":"error"}` frame from my own client.** Not triggered by me, for the same reason as item 1. It was confirmed only from voice-orchestrator logs of the concurrent harness run (`Turn processing failed …` at 15:14:15 and 15:15:01 UTC), and the frame text comes from the code. The `voice_interview_run.py fail` run recorded in `voice-orchestrator/ARCHITECTURE.md` (2026-11-29, bad API key) also confirms it end to end: fallback frame, no audio, socket stays open, turn not committed.
 5. **Partial reply then error** (synthesis fails after some sentences were sent). Read from code only.
