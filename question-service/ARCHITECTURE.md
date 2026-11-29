@@ -157,7 +157,8 @@ public List<String> uncoveredRequirements() {
   reused across retries), and the system prompt instructs the model to *"Respond only via a tool
   call, never in plain text: call submitQuestions exactly once with the complete set."* Same
   single-tool-per-exchange discipline used by compatibility-service's `JudgmentRecorder`/
-  `ScoreOnlyRecorder` and voice-orchestrator's `TurnDecisionRecorder`.
+  `ScoreOnlyRecorder`. (voice-orchestrator's `TurnDecisionService` used it too, but now uses
+  Groq's strict JSON-schema output instead — see its ARCHITECTURE.md.)
 - **Two independent, deliberately separate retry mechanisms**, not one:
   1. `RATE_LIMIT_RETRY_TEMPLATE` (`RetryTemplate.builder().maxAttempts(4)
      .retryOn(GroqRateLimitException.class).customBackoff(new RateLimitBackOffPolicy()).build()`)

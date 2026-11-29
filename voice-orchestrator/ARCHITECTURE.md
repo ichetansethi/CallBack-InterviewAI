@@ -313,16 +313,17 @@ public TurnDecisionService(ChatClient.Builder chatClientBuilder) {
   cross-references `CompatibilityScorer.MODEL_CALL_TIMEOUT` in compatibility-service directly —
   this guards against the same failure mode: a runaway tool-call repetition loop hanging the
   exchange indefinitely, which Spring AI's own tool-execution loop has no built-in cap against.
-- **Single-tool-per-exchange discipline**: the system prompt instructs *"Respond only via a tool
-  call, never in plain text: call submitTurnDecision exactly once."* `TurnDecisionRecorder`
-  exposes exactly one `@Tool`-annotated method, `submitTurnDecision(action, responseText)` — a
-  fresh instance is created per attempt, never reused across retries. The same discipline is used by
-  compatibility-service's `CompatibilityScorer` and question-service's
-  `QuestionGenerationService` — see [[local_model_reliability_findings]]. The call timeout
-  (`ModelCallTimeout`) and 429 handling come from the shared `common-ai` module.
-- Failure modes that trigger a retry: the model doesn't call the tool at all
-  (`IllegalStateException("Model did not call submitTurnDecision")`), calls it with a blank
-  `responseText`, or returns an `action` outside `{follow_up, advance, end}` (case-insensitive) —
+- **Strict JSON-schema output, not a tool call**: the request sets `response_format` to a strict
+  JSON schema (`TurnDecisionService.responseFormat`) with `action` and `responseText`, and the
+  reply's content is parsed as a `TurnDecision`. The schema's `action` enum is this turn's
+  `TurnActionPolicy.allowedActions`, so Groq can't return a disallowed action. This replaced the
+  earlier `submitTurnDecision` tool (`TurnDecisionRecorder`, deleted): a tool call made Spring AI
+  send the tool result back for a second, wasted completion, so each turn cost two requests instead
+  of one. compatibility-service and question-service still use single-tool exchanges — see
+  [[local_model_reliability_findings]]. The call timeout (`ModelCallTimeout`) and 429 handling come
+  from the shared `common-ai` module.
+- Failure modes that trigger a retry: the model returns no content or content that isn't valid
+  JSON for a `TurnDecision`, returns a blank `responseText`, or returns an `action` outside `{follow_up, advance, end}` (case-insensitive) —
   this last check was added alongside the question-service integration below, since `action` now
   drives real business logic (advancing `currentQuestionIndex`), not just prose the model happens
   to produce. After `MAX_ATTEMPTS` is exhausted: `IllegalStateException("Model failed to produce a
@@ -728,8 +729,8 @@ Whisper/Piper/Groq and no reactive WebSocket integration test of `VoiceWebSocket
 | `TurnDecisionGuardTest` | Stub Groq scripted to break the rules: a 4th follow-up and an `advance` on the last question are rejected and the compliant retry accepted; a never-complying model can't get a disallowed action through; action normalised to lower case |
 | `TurnDecisionRateLimitTest` | Stub Groq through the real Spring AI client: short Retry-After waited out then succeeds; Retry-After beyond the budget fails in <1s; repeated 429s without Retry-After give up inside the budget |
 
-No automated test exists for `TurnDecisionService`/`TurnDecisionRecorder` (would require mocking
-`ChatClient`), `InterviewSessionRepository` (would need embedded Redis or a fake
+No automated test exists for `TurnDecisionService` with a mocked `ChatClient` (the stub-Groq and
+real-Groq tests above cover it end to end), `InterviewSessionRepository` (would need embedded Redis or a fake
 `ReactiveRedisTemplate`), `WhisperClient`/`PiperClient`/`QuestionServiceClient` (would need
 WireMock), the WebSocket handler itself (would need a reactive WebSocket test client), or either
 JWT filter in common-security. That gap is still real — everything below was verified by hand,
@@ -819,9 +820,11 @@ this section still lacks — update or re-verify it the next time this pipeline 
     otherwise the turn fails fast into the "could you repeat that?" fallback with the connection
     still open. Before this, a turn stalled ~40s on 429s and the connection dropped.
 12. **Tool parameter names depend on the parent pom's `-parameters` flag** (added 2026-09-30).
-    Without it Spring AI sends `submitTurnDecision`'s parameters to the model as `arg0`/`arg1`
-    instead of `action`/`responseText`; `TurnDecisionRateLimitTest` asserts the real names so a
-    lost flag fails the build.
+    Without it Spring AI sends `@Tool` parameters to the model as `arg0`/`arg1`.
+    `TurnDecisionRateLimitTest` used to assert the real names, but turn decisions no longer use
+    a tool (strict JSON-schema output since 2026-11-29), so nothing in this module checks the
+    flag any more; it still matters for the `@Tool` recorders in compatibility-service and
+    question-service.
 
 ## Build and run (host and Docker)
 

@@ -21,7 +21,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Proves the TurnActionPolicy guards are enforced in code, not just stated in the prompt: a model
  * scripted (via StubGroqServer) to break the rules has its decision rejected and gets another
- * attempt, and a model that never complies can't get a disallowed action through at all.
+ * attempt, and a model that never complies can't get a disallowed action through at all. Real Groq
+ * enforces the schema's action enum, so this covers a provider that stops doing so.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class TurnDecisionGuardTest {
@@ -71,7 +72,8 @@ class TurnDecisionGuardTest {
 
         assertThat(decision.action()).isEqualTo("advance");
         assertThat(decision.responseText()).isEqualTo("q2");
-        assertThat(STUB.requests()).isEqualTo(4); // two full tool-call exchanges
+        assertThat(STUB.requests()).isEqualTo(2); // the rejected decision, then the compliant retry
+        assertThat(STUB.schemaActions()).containsExactlyInAnyOrder("advance", "end");
     }
 
     @Test
@@ -86,7 +88,7 @@ class TurnDecisionGuardTest {
         TurnDecision decision = turnDecisionService.decideNextTurn("done", onLast).block(Duration.ofSeconds(30));
 
         assertThat(decision.action()).isEqualTo("end");
-        assertThat(STUB.requests()).isEqualTo(4);
+        assertThat(STUB.requests()).isEqualTo(2);
     }
 
     @Test

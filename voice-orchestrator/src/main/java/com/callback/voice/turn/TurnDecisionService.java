@@ -8,7 +8,11 @@ import com.callback.voice.DTO.TurnDecision;
 import com.callback.voice.session.InterviewSessionState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.api.ResponseFormat;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -16,6 +20,7 @@ import reactor.core.scheduler.Schedulers;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -57,6 +62,8 @@ public class TurnDecisionService {
     private final ChatClient chatClient;
     private final Duration maxTurnDuration;
 
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     private static final Set<String> VALID_ACTIONS = Set.of("follow_up", "advance", "end");
 
     public TurnDecisionService(ChatClient.Builder chatClientBuilder,
@@ -75,9 +82,9 @@ public class TurnDecisionService {
         RuntimeException lastFailure = null;
         int rateLimitHits = 0;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            TurnDecisionRecorder recorder = new TurnDecisionRecorder();
             try {
-                callWithTimeout(remaining(deadline), () -> chatClient.prompt()
+                Set<String> allowedNow = TurnActionPolicy.allowedActions(state);
+                String content = callWithTimeout(remaining(deadline), () -> chatClient.prompt()
                         .system("""
                                 You are conducting a mock interview. Each turn you choose one action
                                 and say it aloud. The user message tells you which prepared question
@@ -94,21 +101,25 @@ public class TurnDecisionService {
                                   unexplained). Name the missing piece. Never repeat the original
                                   question or an earlier follow-up. Most questions need zero or one.
                                 - end: the candidate asks to stop, or this is the last question and
-                                  the answer is sufficient (the equivalent of advance there). Give a
-                                  brief closing remark. Do not use end before the last question
-                                  unless the candidate explicitly asks to stop.
+                                  the answer meets the advance bar above. On the last question, end
+                                  takes the place of advance: apply the same test, and if the answer
+                                  passes it, choose end — not follow_up. Also choose end when the
+                                  candidate says they have nothing more to add. Give a brief closing
+                                  remark. Do not use end before the last question unless the
+                                  candidate explicitly asks to stop.
 
-                                Respond only via a tool call, never in plain text: call
-                                submitTurnDecision exactly once.
+                                Reply with the JSON object only: action, and responseText (the exact
+                                words the interviewer says next).
                                 """)
                         .user(buildTurnPrompt(transcript, state))
+                        .options(OpenAiChatOptions.builder()
+                                .responseFormat(responseFormat(allowedNow))
+                                .build())
                         .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "turn-decision"))
-                        .tools(recorder)
                         .call()
                         .content());
 
-                TurnDecision decision = recorder.result().orElseThrow(() ->
-                        new IllegalStateException("Model did not call submitTurnDecision"));
+                TurnDecision decision = parseDecision(content);
                 if (decision.responseText() == null || decision.responseText().isBlank()) {
                     throw new IllegalStateException("Model submitted a blank responseText");
                 }
@@ -118,7 +129,7 @@ public class TurnDecisionService {
                 // The deterministic guard (follow-up cap, last-question end, safety cap): a
                 // disallowed action is a model mistake and gets another attempt — never rewritten,
                 // since responseText was written for the action the model chose.
-                Set<String> allowed = TurnActionPolicy.allowedActions(state);
+                Set<String> allowed = allowedNow;
                 if (!allowed.contains(decision.action().toLowerCase())) {
                     throw new IllegalStateException("Model chose '" + decision.action() + "' but only "
                             + allowed + " are allowed this turn");
@@ -142,6 +153,43 @@ public class TurnDecisionService {
         }
         throw new IllegalStateException("Model failed to produce a valid turn decision after "
                 + MAX_ATTEMPTS + " attempts", lastFailure);
+    }
+
+    /**
+     * Groq's strict JSON-schema output (structured outputs) instead of a tool call: one request
+     * instead of two (a tool call makes Spring AI send the tool result back for a second, wasted
+     * completion), and the action enum is this turn's allowed actions, so the model can't pick a
+     * disallowed one. The guard below still checks, in case the provider ever relaxes the schema.
+     */
+    static ResponseFormat responseFormat(Set<String> allowedActions) {
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "properties", Map.of(
+                        "action", Map.of(
+                                "type", "string",
+                                "enum", List.copyOf(allowedActions),
+                                "description", "follow_up: probe the last answer further; advance: move on to "
+                                        + "the next prepared question; end: conclude with a closing remark"),
+                        "responseText", Map.of(
+                                "type", "string",
+                                "description", "The exact text the interviewer should say next")),
+                "required", List.of("action", "responseText"),
+                "additionalProperties", false);
+        return ResponseFormat.builder()
+                .type(ResponseFormat.Type.JSON_SCHEMA)
+                .jsonSchema(ResponseFormat.JsonSchema.builder().name("turn_decision").schema(schema).strict(true).build())
+                .build();
+    }
+
+    static TurnDecision parseDecision(String content) {
+        if (content == null || content.isBlank()) {
+            throw new IllegalStateException("Model returned no content");
+        }
+        try {
+            return JSON.readValue(content, TurnDecision.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Model returned unparseable JSON: " + content, e);
+        }
     }
 
     private static Duration remaining(long deadlineNanos) {
@@ -219,8 +267,9 @@ public class TurnDecisionService {
                 .formatted(state.followUpCountForCurrentQuestion(), TurnActionPolicy.MAX_FOLLOW_UPS_PER_QUESTION);
 
         String nextLine = isLastQuestion
-                ? "This is the LAST prepared question — there is nothing to advance to. When it has been "
-                        + "discussed enough, end the interview with a closing remark."
+                ? "This is the LAST prepared question — there is nothing to advance to. If the answer would "
+                        + "have earned advance on any other question, choose end with a closing remark; "
+                        + "follow_up only if it is missing something the question needs."
                 : "If you advance, ask the next prepared question [%s]: %s"
                         .formatted(questions.get(index + 1).category(), questions.get(index + 1).questionText());
 

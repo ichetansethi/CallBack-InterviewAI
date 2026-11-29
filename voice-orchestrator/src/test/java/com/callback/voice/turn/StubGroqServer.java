@@ -17,10 +17,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A local stand-in for Groq's OpenAI-compatible /v1/chat/completions, replaying a scripted queue of
- * responses — for behaviour a real model can't be made to produce on demand (a 429, a tool call that
- * breaks the rules). Tool calls are answered with whatever argument names the request's tool schema
- * declares, as a real model does, and those names are recorded (they guard the parent pom's
- * -parameters flag: without it they degrade to arg0/arg1).
+ * responses — for behaviour a real model can't be made to produce on demand (a 429, a decision that
+ * breaks the rules). A decision is served as the JSON message content the response_format schema asks
+ * for; the stub doesn't enforce the schema, so it can play a model that ignores it. The action enum
+ * of each request's schema is recorded, so tests can check what the model was allowed to choose.
  */
 final class StubGroqServer {
 
@@ -29,9 +29,9 @@ final class StubGroqServer {
     private final HttpServer server;
     private final Queue<Response> script = new ConcurrentLinkedQueue<>();
     private final AtomicInteger requests = new AtomicInteger();
-    private final List<String> toolArgNames = new CopyOnWriteArrayList<>();
+    private final List<String> schemaActions = new CopyOnWriteArrayList<>();
 
-    /** action/responseText are set only for a tool call; its arguments are built when served. */
+    /** action/responseText are set only for a decision; its JSON content is built when served. */
     record Response(int status, String retryAfter, String body, String action, String responseText) {
         Response(int status, String retryAfter, String body) {
             this(status, retryAfter, body, null, null);
@@ -42,20 +42,11 @@ final class StubGroqServer {
                     {"error":{"message":"Rate limit reached for model on tokens per minute (TPM)","type":"tokens","code":"rate_limit_exceeded"}}""");
         }
 
-        static Response toolCall(String action, String responseText) {
+        static Response decision(String action, String responseText) {
             return new Response(200, null, """
                     {"id":"chatcmpl-1","object":"chat.completion","created":1,"model":"openai/gpt-oss-120b",
-                     "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","content":null,
-                       "tool_calls":[{"id":"call_1","type":"function","function":{"name":"submitTurnDecision","arguments":ARGUMENTS}}]}}],
+                     "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":CONTENT}}],
                      "usage":{"prompt_tokens":10,"completion_tokens":10,"total_tokens":20}}""", action, responseText);
-        }
-
-        /** The assistant message Spring AI requests after it has executed the tool. */
-        static Response finalMessage() {
-            return new Response(200, null, """
-                    {"id":"chatcmpl-2","object":"chat.completion","created":1,"model":"openai/gpt-oss-120b",
-                     "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"recorded"}}],
-                     "usage":{"prompt_tokens":10,"completion_tokens":1,"total_tokens":11}}""");
         }
     }
 
@@ -72,16 +63,17 @@ final class StubGroqServer {
             if (next == null) {
                 next = new Response(500, null, "{\"error\":{\"message\":\"stub script exhausted\"}}");
             }
+            List<String> actions = new ArrayList<>();
+            request.at("/response_format/json_schema/schema/properties/action/enum")
+                    .forEach(a -> actions.add(a.asText()));
+            schemaActions.clear();
+            schemaActions.addAll(actions);
             String body = next.body();
             if (next.action() != null) {
-                List<String> names = new ArrayList<>();
-                request.at("/tools/0/function/parameters/properties").fieldNames().forEachRemaining(names::add);
-                toolArgNames.clear();
-                toolArgNames.addAll(names);
-                // Tool arguments are a JSON document carried as a JSON string: serialize twice.
-                String arguments = MAPPER.writeValueAsString(java.util.Map.of(
-                        names.get(0), next.action(), names.get(1), next.responseText()));
-                body = body.replace("ARGUMENTS", MAPPER.writeValueAsString(arguments));
+                // The decision is a JSON document carried as the message's string content: serialize twice.
+                String content = MAPPER.writeValueAsString(java.util.Map.of(
+                        "action", next.action(), "responseText", next.responseText()));
+                body = body.replace("CONTENT", MAPPER.writeValueAsString(content));
             }
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -99,10 +91,9 @@ final class StubGroqServer {
         return "http://localhost:" + server.getAddress().getPort();
     }
 
-    /** Queues a tool call plus the final message Spring AI asks for after executing it. */
+    /** Queues one decision; a JSON-schema response is a single request, unlike a tool call's two. */
     void thenDecision(String action, String responseText) {
-        script.add(Response.toolCall(action, responseText));
-        script.add(Response.finalMessage());
+        script.add(Response.decision(action, responseText));
     }
 
     void then(Response response) {
@@ -112,15 +103,16 @@ final class StubGroqServer {
     void reset() {
         script.clear();
         requests.set(0);
-        toolArgNames.clear();
+        schemaActions.clear();
     }
 
     int requests() {
         return requests.get();
     }
 
-    List<String> toolArgNames() {
-        return toolArgNames;
+    /** The action enum the last request's response_format schema allowed. */
+    List<String> schemaActions() {
+        return schemaActions;
     }
 
     void stop() {

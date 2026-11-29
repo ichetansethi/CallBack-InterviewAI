@@ -200,7 +200,7 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
         return sessionRepository.save(updated).doOnNext(stateRef::set);
     }
 
-    // The model closes out the interview itself via the "end" action (see TurnDecisionRecorder).
+    // The model closes out the interview itself via the "end" action (see TurnDecisionService).
     // Closing here — after its closing remark has already been spoken and the turn saved — is what
     // makes the session reach a clean end state instead of the connection just sitting open
     // indefinitely once the interview is logically over. It's also the one point where the
