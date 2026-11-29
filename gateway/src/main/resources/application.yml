@@ -18,6 +18,22 @@ spring:
               # sentence (~44KB per second of speech, frames of 300KB+ seen live), so the default
               # made the gateway kill the socket on the first long sentence. 2MB ~= 47s of audio.
               max-frame-payload-length: 2097152
+          # The browser frontend runs on its own origin, so every call with a bearer token or a JSON
+          # body is preflighted. Answered here, before routing: a preflight never reaches a service
+          # and never spends rate-limit tokens. Services send no CORS headers of their own, so the
+          # gateway's are the only ones on a response.
+          # A browser WebSocket upgrade from an origin not listed here is refused with 403 too.
+          # Auth is a bearer header, not cookies, so credentials stay off.
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                # Comma-separated; set CORS_ALLOWED_ORIGINS for any other frontend origin.
+                allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+                allowed-methods: GET,POST,OPTIONS
+                allowed-headers: Authorization,Content-Type
+                # Readable from JS: Location (POST /compatibility/analyze) and the rate-limit budget.
+                exposed-headers: Location,X-RateLimit-Remaining,X-RateLimit-Burst-Capacity,X-RateLimit-Replenish-Rate,X-RateLimit-Requested-Tokens
+                max-age: 3600
           default-filters:
             # Token bucket in Redis, one bucket per key from RateLimitConfig#userKeyResolver
             # (per user when authenticated, per IP otherwise). Over the limit -> 429 from the
