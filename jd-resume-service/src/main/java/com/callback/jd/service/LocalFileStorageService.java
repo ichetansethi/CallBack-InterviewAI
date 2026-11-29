@@ -3,6 +3,7 @@ package com.callback.jd.service;
 import com.callback.jd.exception.FileStorageException;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -17,9 +18,11 @@ import java.util.UUID;
 @Service
 public class LocalFileStorageService implements FileStorageService {
 
-    private final Path rootDir = Paths.get("./data/resumes");
+    private final Path rootDir;
 
-    public LocalFileStorageService() {
+    /** {@code resume.storage-dir} defaults to ./data/resumes (relative to the working directory); tests point it at a temp dir. */
+    public LocalFileStorageService(@Value("${resume.storage-dir:./data/resumes}") Path rootDir) {
+        this.rootDir = rootDir;
         try {
             Files.createDirectories(rootDir);
         } catch (IOException e) {
