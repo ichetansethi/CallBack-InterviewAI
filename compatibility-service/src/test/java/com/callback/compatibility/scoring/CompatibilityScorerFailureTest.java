@@ -5,6 +5,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.retry.NonTransientAiException;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,7 +31,7 @@ class CompatibilityScorerFailureTest {
     @Test
     void aRequirementWhoseVotesAllFailFailsTheAnalysisInsteadOfCountingAsMet() {
         // The model answers in prose and never calls recordJudgment, on every attempt of every vote.
-        when(chatClient.prompt().system(anyString()).user(anyString()).tools(any()).call().content())
+        when(chatClient.prompt().system(anyString()).user(anyString()).advisors(any(Consumer.class)).tools(any()).call().content())
                 .thenReturn("Looks fine to me.");
 
         assertThatThrownBy(() -> scorer.score("JD text", EVIDENCE))
@@ -42,7 +43,7 @@ class CompatibilityScorerFailureTest {
     void aRequirementWhoseVotesAllFailKeepsTheLastFailureAsItsCause() {
         // Without the cause, the failure reason can't tell a rejected API key from bad model output.
         NonTransientAiException invalidKey = new NonTransientAiException("HTTP 401 - Invalid API Key");
-        when(chatClient.prompt().system(anyString()).user(anyString()).tools(any()).call().content())
+        when(chatClient.prompt().system(anyString()).user(anyString()).advisors(any(Consumer.class)).tools(any()).call().content())
                 .thenThrow(invalidKey);
 
         assertThatThrownBy(() -> scorer.score("JD text", EVIDENCE))
@@ -52,7 +53,7 @@ class CompatibilityScorerFailureTest {
 
     @Test
     void aSpentDailyQuotaFailsTheAnalysisAtTheFirst429() {
-        when(chatClient.prompt().system(anyString()).user(anyString()).tools(any()).call().content())
+        when(chatClient.prompt().system(anyString()).user(anyString()).advisors(any(Consumer.class)).tools(any()).call().content())
                 .thenThrow(RequirementExtractorRetryTest.TPD_LIMIT)
                 .thenReturn("never reached");
 

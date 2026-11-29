@@ -1,5 +1,6 @@
 package com.callback.question.generation;
 
+import com.callback.ai.groq.GroqRateLimitException;
 import org.springframework.retry.RetryContext;
 import org.springframework.retry.backoff.BackOffContext;
 import org.springframework.retry.backoff.BackOffInterruptedException;
@@ -24,9 +25,8 @@ public class RateLimitBackOffPolicy implements BackOffPolicy {
      * QuestionGenerationService.MODEL_CALL_TIMEOUT (60s). */
     static final Duration MAX_WAIT = Duration.ofSeconds(30);
 
-    private static final Duration[] FALLBACK_DELAYS = {
-            Duration.ofSeconds(2), Duration.ofSeconds(4), Duration.ofSeconds(8)
-    };
+    /** Only reached if the last failure isn't a 429, which RATE_LIMIT_RETRY_TEMPLATE rules out. */
+    private static final Duration NON_RATE_LIMIT_DELAY = Duration.ofSeconds(2);
 
     @Override
     public BackOffContext start(RetryContext context) {
@@ -49,13 +49,13 @@ public class RateLimitBackOffPolicy implements BackOffPolicy {
     private Duration resolveDelay(int attempt) {
         RetryContext retryContext = RetrySynchronizationManager.getContext();
         Throwable lastThrowable = retryContext != null ? retryContext.getLastThrowable() : null;
-        if (lastThrowable instanceof GroqRateLimitException rateLimitException && rateLimitException.retryAfter() != null) {
-            if (rateLimitException.retryAfter().compareTo(MAX_WAIT) > 0) {
+        if (lastThrowable instanceof GroqRateLimitException rateLimitException) {
+            if (rateLimitException.retryAfter() != null && rateLimitException.retryAfter().compareTo(MAX_WAIT) > 0) {
                 throw new GroqQuotaExhaustedException(rateLimitException);
             }
-            return rateLimitException.retryAfter();
+            return rateLimitException.suggestedDelay(attempt);
         }
-        return FALLBACK_DELAYS[Math.min(attempt, FALLBACK_DELAYS.length - 1)];
+        return NON_RATE_LIMIT_DELAY;
     }
 
     private static final class Context implements BackOffContext {

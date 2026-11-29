@@ -12,7 +12,11 @@ committed turn from Redis. Prints one line per exchange and checks the expectati
   fail:   one turn only, for a broken model key: expects the fallback error frame, the socket still
           open and the Redis session still there (nothing committed).
 
-Cleans up its user, question set, Redis key and stored session at the end.
+Once the interview has ended it waits for session-history-service to store the feedback (and checks
+there is exactly one summary) before cleaning up its user, question set, Redis key and stored
+session. Deleting the session while session-history is still generating feedback makes that save
+fail, so Kafka redelivers, the feedback is generated (and paid for) twice and the rows are re-created
+after cleanup.
 """
 import asyncio
 import json
@@ -101,8 +105,12 @@ def sh(*args, input_text=None):
     return subprocess.run(args, check=True, capture_output=True, text=True, input=input_text).stdout
 
 
+# Compose names containers <project>-<service>-1, so address them by service via the repo's compose file.
+COMPOSE = ("docker", "compose", "-f", str(Path(__file__).resolve().parent.parent / "docker-compose.yml"), "exec", "-T")
+
+
 def psql(db, sql):
-    return sh("docker", "exec", "-i", "callback-postgres", "psql", "-U", "callback_admin", "-d", db, "-v",
+    return sh(*COMPOSE, "postgres", "psql", "-U", "callback_admin", "-d", db, "-v",
               "ON_ERROR_STOP=1", "-q", input_text=sql)
 
 
@@ -114,7 +122,7 @@ def speak_pcm(text, workdir):
 
 
 def redis_state(key):
-    raw = sh("docker", "exec", "callback-redis", "redis-cli", "GET", key).strip()
+    raw = sh(*COMPOSE, "redis", "redis-cli", "GET", key).strip()
     return json.loads(raw) if raw else None
 
 
@@ -196,7 +204,8 @@ async def run(mode):
                 print(f"{n:>3} Q{last_idx + 1} {turn['action']:<9} {turn['responseText'][:100]!r}")
             else:
                 print("hit MAX_EXCHANGES without the session ending")
-        return report(mode, log, errors, closed)
+        feedback = wait_for_feedback(email) if log and log[-1][2] == "end" else None
+        return report(mode, log, errors, closed, feedback)
     finally:
         cleanup(email, qset, key)
 
@@ -226,7 +235,25 @@ async def run_fail(token, qset, key, workdir):
     return ok
 
 
-def report(mode, log, errors, closed):
+FEEDBACK_TIMEOUT_S = 120.0  # session-history retries a 429 for up to ~62s
+
+
+def wait_for_feedback(email):
+    """Seconds until session-history stored feedback for this user's session, and how many summaries."""
+    sql = (f"SELECT count(*) FROM feedback_summary f JOIN interview_session s ON s.id = f.session_id "
+           f"WHERE s.owner_email = '{email}';")
+    start = time.monotonic()
+    while time.monotonic() - start < FEEDBACK_TIMEOUT_S:
+        count = int(sh(*COMPOSE, "postgres", "psql", "-U", "callback_admin", "-d", "callback_session", "-Atc", sql).strip())
+        if count:
+            time.sleep(2)  # let a stray duplicate, if any, land before counting again
+            count = int(sh(*COMPOSE, "postgres", "psql", "-U", "callback_admin", "-d", "callback_session", "-Atc", sql).strip())
+            return time.monotonic() - start, count
+        time.sleep(1)
+    return None, 0
+
+
+def report(mode, log, errors, closed, feedback=None):
     ok = True
 
     def check(name, cond):
@@ -252,12 +279,15 @@ def report(mode, log, errors, closed):
             want = ["advance", "follow_up", "follow_up"] + (["end"] if q == 7 else [])
             check(f"Q{q}: {want} (got {per_q.get(q, [])})", per_q.get(q, []) == want)
         check(f"ended at exchange 22 (ended at {ended_at})", ended_at == 22)
+    waited, summaries = feedback if feedback else (None, 0)
+    check(f"exactly one feedback summary stored (found {summaries}"
+          + (f", after {waited:.1f}s)" if waited is not None else ", timed out)"), summaries == 1)
     print(f"error frames (rate limits etc.): {errors}")
     return ok
 
 
 def cleanup(email, qset, key):
-    sh("docker", "exec", "callback-redis", "redis-cli", "DEL", key)
+    sh(*COMPOSE, "redis", "redis-cli", "DEL", key)
     for db, sql in [
         ("callback_question", f"DELETE FROM interview_question WHERE question_set_id='{qset}';"
                               f"DELETE FROM question_set WHERE id='{qset}';"),

@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Proves the producer side in isolation — no session-history-service involved: a finished session
- * is published to the real local broker (docker-compose's callback-kafka) and cleared from real
+ * is published to the real local broker (docker-compose's kafka service) and cleared from real
  * Redis, then the record is read back with a plain String consumer so the assertions are on the
  * actual bytes and headers on the wire, not on this service's own DTO.
  *

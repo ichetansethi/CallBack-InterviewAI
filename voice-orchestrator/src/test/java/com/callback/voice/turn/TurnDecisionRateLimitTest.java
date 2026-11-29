@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Proves TurnDecisionService's per-turn budget through the real Spring AI OpenAI client and the
- * copied ChatModelErrorHandlingConfig, against StubGroqServer — a real 429 can't be produced on
+ * common-ai GroqErrorHandlingAutoConfiguration, against StubGroqServer — a real 429 can't be produced on
  * demand.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
@@ -63,8 +63,8 @@ class TurnDecisionRateLimitTest {
         assertThat(decision.action()).isEqualTo("advance");
         assertThat(decision.responseText()).isEqualTo("How do you size Kafka partitions?");
         assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofSeconds(1)).isLessThan(BUDGET);
-        assertThat(STUB.requests()).isEqualTo(3); // 429, tool call, post-tool final message
-        assertThat(STUB.toolArgNames()).containsExactly("action", "responseText");
+        assertThat(STUB.requests()).isEqualTo(2); // 429, then the decision
+        assertThat(STUB.schemaActions()).containsExactlyInAnyOrderElementsOf(TurnActionPolicy.allowedActions(opening));
     }
 
     @Test

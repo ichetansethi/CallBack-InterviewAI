@@ -1,5 +1,7 @@
 package com.callback.compatibility.scoring;
 
+import com.callback.ai.call.ModelCallTimeout;
+import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -9,12 +11,6 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -52,15 +48,10 @@ public class CompatibilityScorer {
      * into a degenerate tool-call repetition loop (repeatedly calling a tool with the same garbage
      * or duplicate arguments, sometimes never terminating) — Spring AI's internal tool-execution
      * loop has no built-in round cap to catch this. Without this timeout, a single request could
-     * hang indefinitely instead of failing loudly and letting the retry loop take over.
+     * hang indefinitely instead of failing loudly and letting the retry loop take over. Enforced by
+     * common-ai's ModelCallTimeout, shared with question-service and voice-orchestrator.
      */
     private static final Duration MODEL_CALL_TIMEOUT = Duration.ofSeconds(30);
-
-    private static final ExecutorService MODEL_CALL_EXECUTOR = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "compatibility-scorer-model-call");
-        t.setDaemon(true);
-        return t;
-    });
 
     private final ChatClient chatClient;
     private final RateLimitBackoff backoff;
@@ -76,23 +67,7 @@ public class CompatibilityScorer {
     }
 
     private <T> T callWithTimeout(Supplier<T> modelCall) {
-        Future<T> future = MODEL_CALL_EXECUTOR.submit(modelCall::get);
-        try {
-            return future.get(MODEL_CALL_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new IllegalStateException(
-                    "Model call exceeded " + MODEL_CALL_TIMEOUT.toSeconds() + "s (likely a runaway tool-call loop)", e);
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException re) {
-                throw re;
-            }
-            throw new IllegalStateException("Model call failed", cause);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting for model call", e);
-        }
+        return ModelCallTimeout.call(MODEL_CALL_TIMEOUT, modelCall);
     }
 
     public ScoreBreakdown score(String jobDescriptionText, List<RequirementEvidence> requirementEvidence) {
@@ -172,6 +147,7 @@ public class CompatibilityScorer {
 
                                 RESUME EVIDENCE RETRIEVED FOR THIS REQUIREMENT:
                                 %s""".formatted(re.requirement(), evidenceText))
+                        .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "judge-requirement"))
                         .tools(recorder)
                         .call()
                         .content());
@@ -224,6 +200,7 @@ public class CompatibilityScorer {
 
                                 PER-REQUIREMENT EVIDENCE:
                                 %s""".formatted(jdText, evidenceBlock))
+                        .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "score-compatibility"))
                         .tools(recorder)
                         .call()
                         .content());

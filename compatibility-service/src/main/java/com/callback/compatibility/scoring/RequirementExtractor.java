@@ -1,5 +1,6 @@
 package com.callback.compatibility.scoring;
 
+import com.callback.ai.usage.TokenUsageLoggingAdvisor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -60,6 +61,7 @@ public class RequirementExtractor {
                         of experience, or qualification — not a summary of the whole JD. Split compound
                         requirements into separate entries.""")
                 .user("JOB DESCRIPTION:\n" + jobDescriptionText)
+                .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "extract-requirements"))
                 .call()
                 .entity(RequirementList.class);
 

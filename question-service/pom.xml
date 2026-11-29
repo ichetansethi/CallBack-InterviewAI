@@ -34,6 +34,12 @@
     <dependencies>
         <dependency>
             <groupId>com.callback</groupId>
+            <artifactId>common-ai</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.callback</groupId>
             <artifactId>common-security</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -57,12 +63,6 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-openai</artifactId>
-        </dependency>
-
-        <!-- Vector store core types (VectorStore, SearchRequest, Document) -->
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-vector-store</artifactId>
         </dependency>
 
         <dependency>

@@ -5,9 +5,11 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.retry.NonTransientAiException;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
@@ -38,7 +40,7 @@ class RequirementExtractorRetryTest {
 
     @Test
     void aRateLimitedExtractionIsRetriedInsteadOfFailingTheAnalysis() {
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().entity(RequirementList.class))
+        when(chatClient.prompt().system(anyString()).user(anyString()).advisors(any(Consumer.class)).call().entity(RequirementList.class))
                 .thenThrow(RPM_LIMIT)
                 .thenThrow(RPM_LIMIT)
                 .thenReturn(new RequirementList(List.of("Java 21", "Kafka")));
@@ -48,7 +50,7 @@ class RequirementExtractorRetryTest {
 
     @Test
     void givesUpAfterFourAttemptsWithTheLastFailure() {
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().entity(RequirementList.class))
+        when(chatClient.prompt().system(anyString()).user(anyString()).advisors(any(Consumer.class)).call().entity(RequirementList.class))
                 .thenThrow(RPM_LIMIT);
 
         assertThatThrownBy(() -> extractor.extract("JD text")).isSameAs(RPM_LIMIT);
@@ -56,7 +58,7 @@ class RequirementExtractorRetryTest {
 
     @Test
     void aSpentDailyQuotaFailsAtOnceInsteadOfBeingRetried() {
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().entity(RequirementList.class))
+        when(chatClient.prompt().system(anyString()).user(anyString()).advisors(any(Consumer.class)).call().entity(RequirementList.class))
                 .thenThrow(TPD_LIMIT)
                 .thenReturn(new RequirementList(List.of("Java 21")));
 

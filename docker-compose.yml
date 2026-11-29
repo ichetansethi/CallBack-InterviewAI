@@ -22,7 +22,6 @@ x-java-env: &java-env
 services:
   redis:
     image: redis:7-alpine
-    container_name: callback-redis
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -35,7 +34,6 @@ services:
   # Host apps connect on localhost:9092; other compose containers use kafka:29092.
   kafka:
     image: apache/kafka:3.9.1
-    container_name: callback-kafka
     ports:
       - "127.0.0.1:9092:9092"
     volumes:
@@ -90,7 +88,6 @@ services:
   postgres:
     # pgvector build of postgres:16: compatibility-service stores resume embeddings in it.
     image: pgvector/pgvector:pg16
-    container_name: callback-postgres
     environment:
       POSTGRES_USER: ${DB_USERNAME:-callback_admin}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-callback_password123}

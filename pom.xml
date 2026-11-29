@@ -48,6 +48,7 @@
     </dependencies>
     <modules>
     <module>common-security</module>
+    <module>common-ai</module>
     <module>auth-service</module>
     <module>jd-resume-service</module>
     <module>compatibility-service</module>

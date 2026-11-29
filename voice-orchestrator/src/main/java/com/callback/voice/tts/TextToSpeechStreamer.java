@@ -6,6 +6,8 @@ import org.springframework.web.reactive.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.function.IntConsumer;
+
 /**
  * Synthesizes text sentence-by-sentence and streams each sentence's audio to the client as soon
  * as it's ready — the pipelining mitigation: playback of sentence 1 can start while sentence 2 is
@@ -27,18 +29,24 @@ public class TextToSpeechStreamer {
 
     /** Speaks an already-complete piece of text (e.g. a non-streamed model response). */
     public Mono<Void> speak(WebSocketSession session, String text) {
-        return speakSentences(session, Flux.fromIterable(SentenceSplitter.split(text)));
+        return speak(session, text, bytes -> { });
+    }
+
+    /** As {@link #speak(WebSocketSession, String)}, reporting each sentence's audio size once it has been sent. */
+    public Mono<Void> speak(WebSocketSession session, String text, IntConsumer onSentenceSent) {
+        return speakSentences(session, Flux.fromIterable(SentenceSplitter.split(text)), onSentenceSent);
     }
 
     /** Speaks a genuinely streaming source of text deltas, buffered into sentences as they complete. */
     public Mono<Void> speakStream(WebSocketSession session, Flux<String> textDeltas) {
-        return speakSentences(session, SentenceBoundaryBuffer.buffer(textDeltas));
+        return speakSentences(session, SentenceBoundaryBuffer.buffer(textDeltas), bytes -> { });
     }
 
-    private Mono<Void> speakSentences(WebSocketSession session, Flux<String> sentences) {
+    private Mono<Void> speakSentences(WebSocketSession session, Flux<String> sentences, IntConsumer onSentenceSent) {
         return sentences
                 .concatMap(sentence -> piperClient.synthesize(sentence)
-                        .flatMap(audioBytes -> session.send(Mono.just(session.binaryMessage(factory -> factory.wrap(audioBytes))))))
+                        .flatMap(audioBytes -> session.send(Mono.just(session.binaryMessage(factory -> factory.wrap(audioBytes))))
+                                .doOnSuccess(v -> onSentenceSent.accept(audioBytes.length))))
                 .then();
     }
 

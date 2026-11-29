@@ -202,10 +202,9 @@ against a rate-limited free-tier API.
   judgment votes, and the one scoring call) gets its own independent 4-attempt retry budget. This
   is *not* a total cap across the whole analysis — a JD with 10 requirements can make up to
   `10 × 3 × 4 = 120` judgment attempts in the worst case, plus 4 for scoring.
-- **`MODEL_CALL_TIMEOUT = Duration.ofSeconds(30)`**, enforced by `callWithTimeout()`: submits the
-  model call to a dedicated `ExecutorService` (cached thread pool, daemon threads named
-  `compatibility-scorer-model-call`) and calls `future.get(30, SECONDS)`, cancelling the future
-  and throwing on timeout. The class javadoc explains this guards against a degenerate tool-call
+- **`MODEL_CALL_TIMEOUT = Duration.ofSeconds(30)`**, enforced by `callWithTimeout()`, which delegates to
+  common-ai's `ModelCallTimeout` (shared daemon thread pool, threads named `model-call`): it
+  cancels the call and throws `IllegalStateException` with a `TimeoutException` cause on timeout. The class javadoc explains this guards against a degenerate tool-call
   repetition loop that a smaller local model could fall into, since Spring AI's own tool-execution
   loop has no built-in round cap. The model has since moved to Groq's `openai/gpt-oss-120b`, but
   the timeout stays as defense-in-depth — a cheap guarantee against a hang regardless of which

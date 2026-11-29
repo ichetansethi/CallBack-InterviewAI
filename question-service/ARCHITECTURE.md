@@ -157,7 +157,8 @@ public List<String> uncoveredRequirements() {
   reused across retries), and the system prompt instructs the model to *"Respond only via a tool
   call, never in plain text: call submitQuestions exactly once with the complete set."* Same
   single-tool-per-exchange discipline used by compatibility-service's `JudgmentRecorder`/
-  `ScoreOnlyRecorder` and voice-orchestrator's `TurnDecisionRecorder`.
+  `ScoreOnlyRecorder`. (voice-orchestrator's `TurnDecisionService` used it too, but now uses
+  Groq's strict JSON-schema output instead — see its ARCHITECTURE.md.)
 - **Two independent, deliberately separate retry mechanisms**, not one:
   1. `RATE_LIMIT_RETRY_TEMPLATE` (`RetryTemplate.builder().maxAttempts(4)
      .retryOn(GroqRateLimitException.class).customBackoff(new RateLimitBackOffPolicy()).build()`)
@@ -182,31 +183,34 @@ public List<String> uncoveredRequirements() {
   `"- " + requirement`) or the literal string `"(none — no compatibility analysis was requested,
   or the resume covers everything)"` when there are none.
 
-### `ChatModelErrorHandlingConfig`
+### 429 handling (common-ai `GroqErrorHandlingAutoConfiguration`)
 
-A `@Configuration` producing a `ResponseErrorHandler` bean that **replaces** Spring AI's default
-(possible because the default is `@ConditionalOnMissingBean`). The only behavioral difference: on
-an HTTP 429, it reads the `Retry-After` header — confirmed via a live probe against real Groq
-behavior to only ever be a plain integer-seconds value, never an HTTP-date — and throws
-`GroqRateLimitException(message, retryAfterDuration)` instead of a generic classification. Every
-other status code gets identical treatment to Spring AI's own default handler: other 4xx →
-`NonTransientAiException`, 5xx → `TransientAiException`.
+Lives in the shared `common-ai` module (moved there 2026-11-29; it was a copy here and in
+voice-orchestrator). An auto-configuration producing a `ResponseErrorHandler` bean that **replaces**
+Spring AI's default (possible because the default is `@ConditionalOnMissingBean`). The only
+behavioral difference: on an HTTP 429, it reads the `Retry-After` header — confirmed via a live
+probe against real Groq behavior to only ever be a plain integer-seconds value, never an
+HTTP-date — and throws `GroqRateLimitException(message, retryAfterDuration)`. That exception
+extends `NonTransientAiException` with the default's `"HTTP 429 - {body}"` message, so code that
+only knows the default sees no difference. Every other status code is classified exactly as the
+default does, from the same `spring.ai.retry.*` properties.
 
 ### `RateLimitBackOffPolicy`
 
-Implements Spring Retry's `BackOffPolicy`. `FALLBACK_DELAYS = {2s, 4s, 8s}`. On each `backOff()`
-call it reads the last throwable from `RetrySynchronizationManager`; if it's a
-`GroqRateLimitException` carrying a non-null `retryAfter()`, it sleeps exactly that duration —
-otherwise it falls back to the fixed schedule above. The class comment is explicit that this is
+Implements Spring Retry's `BackOffPolicy`. On each `backOff()` call it reads the last throwable
+from `RetrySynchronizationManager`; if it's a `GroqRateLimitException` it sleeps
+`suggestedDelay(attempt)`: the `Retry-After` value when Groq sent one, otherwise 2s/4s/8s. A
+`Retry-After` over `MAX_WAIT` (30s) throws `GroqQuotaExhaustedException` instead. The class comment is explicit that this is
 *not* a general-purpose backoff policy: it assumes the last throwable is always
 `GroqRateLimitException`, because the owning `RetryTemplate` only ever retries that exception
 type.
 
 This rate-limit handling predates the compatibility-service scorer's own backoff mechanism in
 spirit — both follow the same "prove it against the real model behavior, don't assume" approach
-referenced in [[local_model_reliability_findings]] — but the two services implement it
-independently rather than sharing a library, consistent with this system's general preference for
-small, duplicated, service-local reliability code over a shared abstraction.
+referenced in [[local_model_reliability_findings]] — The mechanics (429 classification,
+`Retry-After`, the 2s/4s/8s fallback, `ModelCallTimeout`) are shared through `common-ai`; each
+service keeps its own retry policy, because the budgets differ (an HTTP request here, a 20s live
+turn in voice-orchestrator, a Kafka poll interval in compatibility-service).
 
 ---
 
@@ -325,7 +329,7 @@ the save step.
 - No `spring-retry` dependency is declared explicitly — `RetryTemplate` and
   `RetrySynchronizationManager` (used by `QuestionGenerationService`/`RateLimitBackOffPolicy`) are
   pulled in transitively, almost certainly via `spring-ai-retry` (the module whose default
-  `ResponseErrorHandler` bean `ChatModelErrorHandlingConfig` overrides).
+  `ResponseErrorHandler` bean common-ai's `GroqErrorHandlingAutoConfiguration` overrides).
 
 ---
 
@@ -404,7 +408,6 @@ tracked the JD and the analysis's mentoring suggestion; `GET /questions/{id}` re
 |---|---|---|
 | `CompatibilityClientTest` | Token forwarding to compatibility-service; 401/404 map to the right local exceptions | `MockRestServiceServer` (no network) |
 | `JdResumeClientTest` | Same shape for jd-resume-service | `MockRestServiceServer` |
-| `ChatModelErrorHandlingConfigTest` | 429+Retry-After → duration captured; 429 with no/unparseable header → `null` (not a failure); other 4xx → `NonTransientAiException`; 5xx → `TransientAiException` | Mocked `ClientHttpResponse` |
 | `RateLimitBackOffPolicyTest` | Real sleep timing: `Retry-After` honored; fallback schedule otherwise | Real `Thread.sleep`, no network |
 | `QuestionGenerationServiceTest` | A 5-trial reliability stress test directly against the production prompt builders (tolerating at most one flaky miss out of 5); end-to-end generation produces a grounded, non-empty batch; gap-tailoring — at least one question/rationale mentions the specific uncovered requirement supplied | **Real Groq API, real model** |
 | `QuestionSetServiceTest` | Full `generate()` flow against real Groq + real Postgres, with `JdResumeClient`/`CompatibilityClient` mocked (their token-forwarding is proven separately); JD-only path verifies `compatibilityClient` is never called; gap-tailoring path verifies the right analysis id is persisted and fetched | **Real Groq + real Postgres**, upstream HTTP mocked |

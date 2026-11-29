@@ -1,5 +1,6 @@
 package com.callback.question.generation;
 
+import com.callback.ai.groq.GroqRateLimitException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
 

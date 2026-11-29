@@ -286,7 +286,7 @@ channel count, sample rate, bits-per-sample, data size) is unit-tested byte-for-
 
 ---
 
-## Turn decision (`turn` package) — tool-calling against Groq, not a realtime voice API
+## Turn decision (`turn` package) — strict JSON output from Groq, not a realtime voice API
 
 `TurnDecisionService`:
 
@@ -313,16 +313,17 @@ public TurnDecisionService(ChatClient.Builder chatClientBuilder) {
   cross-references `CompatibilityScorer.MODEL_CALL_TIMEOUT` in compatibility-service directly —
   this guards against the same failure mode: a runaway tool-call repetition loop hanging the
   exchange indefinitely, which Spring AI's own tool-execution loop has no built-in cap against.
-- **Single-tool-per-exchange discipline**: the system prompt instructs *"Respond only via a tool
-  call, never in plain text: call submitTurnDecision exactly once."* `TurnDecisionRecorder`
-  exposes exactly one `@Tool`-annotated method, `submitTurnDecision(action, responseText)` — a
-  fresh instance is created per attempt, never reused across retries. This deliberately duplicates
-  (rather than shares as a library) the same discipline used by compatibility-service's
-  `CompatibilityScorer` and question-service's `QuestionGenerationService` — see
-  [[local_model_reliability_findings]].
-- Failure modes that trigger a retry: the model doesn't call the tool at all
-  (`IllegalStateException("Model did not call submitTurnDecision")`), calls it with a blank
-  `responseText`, or returns an `action` outside `{follow_up, advance, end}` (case-insensitive) —
+- **Strict JSON-schema output, not a tool call**: the request sets `response_format` to a strict
+  JSON schema (`TurnDecisionService.responseFormat`) with `action` and `responseText`, and the
+  reply's content is parsed as a `TurnDecision`. The schema's `action` enum is this turn's
+  `TurnActionPolicy.allowedActions`, so Groq can't return a disallowed action. This replaced the
+  earlier `submitTurnDecision` tool (`TurnDecisionRecorder`, deleted): a tool call made Spring AI
+  send the tool result back for a second, wasted completion, so each turn cost two requests instead
+  of one. compatibility-service and question-service still use single-tool exchanges — see
+  [[local_model_reliability_findings]]. The call timeout (`ModelCallTimeout`) and 429 handling come
+  from the shared `common-ai` module.
+- Failure modes that trigger a retry: the model returns no content or content that isn't valid
+  JSON for a `TurnDecision`, returns a blank `responseText`, or returns an `action` outside `{follow_up, advance, end}` (case-insensitive) —
   this last check was added alongside the question-service integration below, since `action` now
   drives real business logic (advancing `currentQuestionIndex`), not just prose the model happens
   to produce. After `MAX_ATTEMPTS` is exhausted: `IllegalStateException("Model failed to produce a
@@ -560,6 +561,20 @@ Kafka is down.
 **Not published**: abandoned interviews (never reach `"end"`) — they expire from Redis without a
 history record, so session-history-service's `ABANDONED` status is never produced yet.
 
+**Feedback can be lost when Groq is down for more than about a minute** (seen 2026-11-29 with the
+daily quota exhausted): session-history-service stores the session and transcript, then retries
+feedback generation 5 times over ~62s (`KafkaConsumerConfig`); after that the event is skipped and
+the session stays without feedback, with nothing to generate it later.
+
+**Double feedback in scripted runs was the script, not the service** (found 2026-11-29): the
+`llm_usage` lines showed two `generate-feedback` calls per scripted interview, after an HHH000437
+save failure and a Kafka redelivery. `voice_interview_run.py` deleted the session rows while
+session-history was still waiting on Groq, so the feedback save pointed at a deleted session; the
+redelivery re-created the session after cleanup (5 such leftovers were found, two from the
+2026-10-20 runs). The script now waits for the feedback before cleaning up and checks there is
+exactly one summary. `SessionCompletedSingleFeedbackTest` (session-history-service) covers one model
+call per event, a real recorded event, and the delete-mid-generation failure itself.
+
 ---
 
 ## Security wiring — the whole `ReactiveJwtAuthenticationFilter` story, from this service's side
@@ -676,7 +691,7 @@ turn-decision:
 ```
 
 - `spring.data.redis.host`/`port` — targets the `redis:7-alpine` container added by
-  `docker-compose.yml` in the same commit (container name `callback-redis`, port-mapped
+  `docker-compose.yml` in the same commit (compose service `redis`, port-mapped
   `127.0.0.1:6379:6379`; `REDIS_HOST` / `REDIS_PORT` override it, and compose sets `REDIS_HOST=redis`).
   No password configured — an unauthenticated Redis, which is why the host port is bound to loopback
   only: acceptable for local dev, not for a LAN.
@@ -694,7 +709,7 @@ turn-decision:
 - `services.question-service.base-url` — same `@Value`-into-`WebClient` pattern, injected into
   `QuestionServiceClient`. It is `${QUESTION_SERVICE_URL:http://localhost:8084}`, the same variable
   name the gateway and the other services use for question-service.
-- `spring.kafka.bootstrap-servers` — `${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}`: docker-compose's `callback-kafka` host listener by default,
+- `spring.kafka.bootstrap-servers` — `${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}`: docker-compose's `kafka` host listener by default,
   and compose sets `kafka:29092`, the in-network listener (`localhost:9092` inside a container is the container itself).
   `spring.kafka.admin.*` bounds startup-time topic creation (see "Hand-off to
   session-history-service"). `session-history.kafka.topic` is the topic name, shared by the
@@ -724,13 +739,12 @@ Whisper/Piper/Groq and no reactive WebSocket integration test of `VoiceWebSocket
 | `SessionCompletedPublisherBrokerDownTest` | Broker unreachable → publish fails in ~5s (bounded `max.block.ms`) and the transcript stays in Redis |
 | `TurnDecisionPromptTest` | Opening prompt says nothing has been asked and offers only Q1; later prompts show the already-asked question and the next one; LAST flag appears only once the last question has been asked |
 | `TurnDecisionServiceTest` | **Real Groq**: opener asks Q1 and leaves the cursor on it; a complete answer advances to Q2 instead of re-asking Q1; answering the last question ends the interview; at the follow-up cap a vague answer advances (count resets) instead of probing again; the last question at its cap ends |
-| `ChatModelErrorHandlingConfigTest` | Copied from question-service: 429 Retry-After survives into `GroqRateLimitException`; other statuses keep Spring AI's default classification |
 | `TurnActionPolicyTest` | Every row of the allowed-actions table; cap resets on the next question; safety cap equals the worst-case final exchange and still stops a guard-bypassing history; no-questions sessions keep the fixed cap of 8 |
 | `TurnDecisionGuardTest` | Stub Groq scripted to break the rules: a 4th follow-up and an `advance` on the last question are rejected and the compliant retry accepted; a never-complying model can't get a disallowed action through; action normalised to lower case |
 | `TurnDecisionRateLimitTest` | Stub Groq through the real Spring AI client: short Retry-After waited out then succeeds; Retry-After beyond the budget fails in <1s; repeated 429s without Retry-After give up inside the budget |
 
-No automated test exists for `TurnDecisionService`/`TurnDecisionRecorder` (would require mocking
-`ChatClient`), `InterviewSessionRepository` (would need embedded Redis or a fake
+No automated test exists for `TurnDecisionService` with a mocked `ChatClient` (the stub-Groq and
+real-Groq tests above cover it end to end), `InterviewSessionRepository` (would need embedded Redis or a fake
 `ReactiveRedisTemplate`), `WhisperClient`/`PiperClient`/`QuestionServiceClient` (would need
 WireMock), the WebSocket handler itself (would need a reactive WebSocket test client), or either
 JWT filter in common-security. That gap is still real — everything below was verified by hand,
@@ -760,9 +774,36 @@ once, against a real local stack, not by a repeatable test suite.
 | **Scripted interviews through the gateway, `strong` (2026-10-20)**: `scripts/voice_interview_run.py strong`, compose stack, 2 follow-ups per question, Groq | **Pass (all four checks).** 14 exchanges: Q1-Q7 all asked in order, model chose `end` on Q7 (socket 1000), no `end` before the last question. Strong answers still drew follow-ups on Q3, Q6 and Q7 (two each), so coverage took 14 exchanges, not 8. 5 exchanges returned the fallback error frame (Groq rate limit); the script waited 30s and resent, each recovered. |
 | **`vague` (2026-10-20)**: same harness, vague answers | **Pass (all checks).** Q1-Q6 each `advance, follow_up, follow_up`, Q7 `advance, follow_up, follow_up, end`; ended at exchange 22 (the safety cap), socket 1000. 9 fallback error frames, all recovered by resend; nothing is committed on a failed turn, so counts were unaffected. Closes the gap from commit `331fcdd`, where the strong and vague end-to-end counts were untested after Groq's daily token limit ran out. |
 | Reply latency in the container (2026-10-19) | 2.1-4.8s from the **flush** (end of the 1.5s silence) to first reply audio, over 18 clean turns across three runs (failed turns excluded); add 1.5s for time from the end of speech. Not directly comparable to the `median ~3.1s, range 2.5-4.5s` row above, whose clock start isn't recorded and which ran whisper with Metal on the host. Includes whisper (~1s here), the Groq turn decision and Piper; the split between the last two was not measured. |
+| **Re-verification after the JSON-output change (2026-11-29)**: `voice_interview_run.py strong`, compose stack through the gateway, branch `spring-ai-improvements` | **Pass (all four checks).** 10 exchanges: Q1-Q5 advanced on the first answer, Q6 took two follow-ups, Q7 advanced then `end` (socket 1000). No error frames. One Groq request per turn now (was two with the tool call): 10 turn-decision calls, 13,164 tokens (1,055-1,764 per turn, growing with history). |
+| **`vague` (2026-11-29)**: same harness and stack | **Pass (all checks).** Q1-Q7 each `advance, follow_up, follow_up`, ended at exchange 22 with `end` on Q7, socket 1000. 2 fallback frames at exchange 9 (Groq rate limit), both recovered on resend. 22 turns, 33,308 tokens; the first 14 exchanges cost 17,810. |
+| **Bad key (2026-11-29)**: `voice_interview_run.py fail`, voice-orchestrator restarted with an invalid `GROQ_API_KEY` | **Pass (all six checks).** Groq answers HTTP 401; the turn fails at the decision stage after ~4s (`voice_turn ... outcome=error failedStage=decision`), the candidate gets the fallback message, no audio, socket stays open, Redis session kept with `turnCount` 0, and a second utterance gets the fallback again. Each turn still makes 4 attempts at a 401 (~50ms each) although retrying cannot fix it. |
+| **Groq quota exhausted mid-interview (2026-11-29)**: a third `strong` run hit Groq's daily token limit at exchange 10 | **The turn path held.** 23 fallback frames over ~13 minutes (`a 777000ms rate-limit wait would exceed the 20s turn budget`), nothing committed; once Groq accepted requests again the same exchange completed and the model ended the interview. session-history's feedback then got 429s on all 6 attempts and the event was skipped, so that session has no feedback (see the hand-off section). |
+| **Stage latency (2026-11-29)**, from the `voice_turn` lines of the strong and vague runs: 32 successful turns, compose stack, CPU-only whisper container | Measured from the flush (end of the 1.5s silence hold): whisper transcription median 2.3s (p90 3.3s), Groq turn decision median 1.0s (p90 1.5s), Piper to the first sentence's audio median 0.8s (p90 1.8s); flush to first audio median 4.3s (p90 6.0s, max 9.7s). Whisper on CPU is the largest share; host whisper with Metal (`WHISPER_BASE_URL`) is the first thing to try. |
 
 This table is a point-in-time record of one manual pass, not a substitute for the automated tests
 this section still lacks — update or re-verify it the next time this pipeline is tested live.
+
+---
+
+## Cost and latency logging
+
+Two log lines, both one line per event, with ids and numbers only, never prompt, transcript or
+reply text:
+
+- `llm_usage callSite=<feature> model=... outcome=ok promptTokens= completionTokens= totalTokens= durationMs=`
+  for every ChatClient call (common-ai's `TokenUsageLoggingAdvisor`, in every Groq-using service). A
+  failed call logs `outcome=error error=<ExceptionClass> durationMs=` and no token counts; the
+  exception message is left out because it can carry provider response text. Each retry attempt is
+  its own line. Feature labels here: `turn-decision`; elsewhere `extract-requirements`,
+  `judge-requirement`, `score-compatibility`, `generate-questions`, `generate-feedback`.
+- `voice_turn questionSet=<uuid> exchange=<n> outcome=ok|error sttMs= decisionMs= firstAudioMs=
+  audioDoneMs= savedMs= totalMs= sentences= audioBytes= action=` (or `failedStage= error=`), one per
+  spoken turn, logged by `VoiceWebSocketHandler` via `TurnTimer`. Each mark is cumulative ms since the
+  utterance was flushed; an unreached stage is -1. The session id is deliberately not logged: it
+  contains the candidate's email.
+
+Summing `totalTokens` per `callSite`, and differencing the `voice_turn` marks, gives the cost and
+latency figures in the README and in the 2026-11-29 rows of the Testing table.
 
 ---
 
@@ -816,13 +857,15 @@ this section still lacks — update or re-verify it the next time this pipeline 
     2026-09-30); that cap is now only a safety net, sized from the question count.
 11. **Turn-decision time budget** (`turn-decision.max-turn-duration`, 20s): all attempts for one
     turn, 429 waits included, share it. A 429 waits out Groq's Retry-After (kept by
-    `ChatModelErrorHandlingConfig`, copied from question-service) or 2s/4s/8s, only if the wait fits;
+    common-ai's `GroqErrorHandlingAutoConfiguration`) or 2s/4s/8s, only if the wait fits;
     otherwise the turn fails fast into the "could you repeat that?" fallback with the connection
     still open. Before this, a turn stalled ~40s on 429s and the connection dropped.
 12. **Tool parameter names depend on the parent pom's `-parameters` flag** (added 2026-09-30).
-    Without it Spring AI sends `submitTurnDecision`'s parameters to the model as `arg0`/`arg1`
-    instead of `action`/`responseText`; `TurnDecisionRateLimitTest` asserts the real names so a
-    lost flag fails the build.
+    Without it Spring AI sends `@Tool` parameters to the model as `arg0`/`arg1`.
+    `TurnDecisionRateLimitTest` used to assert the real names, but turn decisions no longer use
+    a tool (strict JSON-schema output since 2026-11-29). The flag still matters for the `@Tool`
+    recorders in compatibility-service and question-service; compatibility-service's
+    `ToolParameterNamesTest` now fails the build if it is lost.
 
 ## Build and run (host and Docker)
 

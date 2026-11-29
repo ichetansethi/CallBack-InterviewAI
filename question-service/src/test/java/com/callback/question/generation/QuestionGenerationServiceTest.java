@@ -1,5 +1,6 @@
 package com.callback.question.generation;
 
+import com.callback.ai.groq.GroqRateLimitException;
 import com.callback.question.DTO.GeneratedQuestion;
 import com.callback.question.DTO.QuestionBatch;
 import org.junit.jupiter.api.Test;
