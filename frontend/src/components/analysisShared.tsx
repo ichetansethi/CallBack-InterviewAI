@@ -45,3 +45,11 @@ export function ExampleDataBanner() {
     </p>
   );
 }
+
+export function useJdName() {
+  const jds = useQuery({ queryKey: ['jd'], queryFn: jobDescriptions.list });
+  return (jdId: string) => {
+    const jd = jds.data?.find((j) => j.id === jdId);
+    return jd ? [jd.role, jd.company].filter(Boolean).join(', ') : '';
+  };
+}

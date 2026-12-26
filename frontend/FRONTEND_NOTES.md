@@ -28,6 +28,7 @@ Next.js (App Router, TypeScript, `src/` dir) + Tailwind + TanStack Query. Runs l
 - [x] Phase 4 (2026-12-26): `/compatibility` (start, earlier analyses) and `/compatibility/[id]` (polls every 4 s, gives up after 10 min; scores, gaps, failed state, "Run it again" = new POST). Analysis ids are kept in localStorage per account. Checked in headless Chrome with example data only: **the live analyze/poll calls have not been run**.
   **Example-data switch: `USE_FIXTURES` in `src/lib/fixtures.ts`** (currently `true`, shows a banner). `/compatibility/example-failed` shows the failed state.
   The API returns no reasoning per score, so each score shows what it measures and the gap list is the explanation.
+- [x] Phase 5 (2026-12-26): `/questions` (generate from a JD, adds the newest COMPLETED analysis of that JD known to this browser; list) and `/questions/[id]` (questions with rationale). With `USE_FIXTURES`, only generating is faked; list and detail are live, with `example-…` sets mixed in. **Live generate not run**; a real set's detail page not seen yet.
 
 ## Next
-Owner checks Phase 4, then Phase 5: question sets. Set `USE_FIXTURES = false` once the Groq quota resets and check the live calls. The voice spike still needs the owner's run (Phase 1); `/spike` stays until Phase 6.
+Owner checks Phase 5, then Phase 6: interview room (productionize `/spike`). It needs a real question set (example ids are refused by the server) and the Groq quota.

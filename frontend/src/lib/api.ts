@@ -1,6 +1,6 @@
 // The one place that talks to the gateway over HTTP. Shapes and status codes: docs/API_CONTRACT.md.
 
-import { analysisFixtures, USE_FIXTURES } from './fixtures';
+import { analysisFixtures, exampleGeneration, USE_FIXTURES } from './fixtures';
 import { endSession, getToken } from './session';
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8080';
@@ -110,3 +110,21 @@ const liveAnalyses: AnalysisApi = {
 };
 
 export const analyses = USE_FIXTURES ? analysisFixtures : liveAnalyses;
+
+export type Question = { category: string; questionText: string; rationale: string };
+export type QuestionSet = { id: string; jdId: string; createdAt: string; questions: Question[] };
+
+export type QuestionApi = {
+  list: () => Promise<QuestionSet[]>;
+  get: (id: string) => Promise<QuestionSet>;
+  /** Calls the model and holds the request open for a few seconds. */
+  generate: (body: { jdId: string; compatibilityAnalysisId?: string }) => Promise<QuestionSet>;
+};
+
+const liveQuestionSets: QuestionApi = {
+  list: () => requestJson('/questions'),
+  get: (id) => requestJson(`/questions/${encodeURIComponent(id)}`),
+  generate: (body) => requestJson('/questions/generate', { method: 'POST', body }),
+};
+
+export const questionSets = USE_FIXTURES ? exampleGeneration(liveQuestionSets) : liveQuestionSets;
