@@ -94,6 +94,9 @@ export type Analysis = {
   experienceMatch: number | null;
   keywordCoverage: number | null;
   semanticSimilarity: number | null;
+  /** Both computed by the server. Null until COMPLETED. Never work them out here. */
+  overallScore: number | null;
+  verdict: 'STRONG' | 'AVERAGE' | 'LOW' | null;
   suggestions: { jdRequirement: string; suggestion: string }[] | null;
   createdAt: string;
   completedAt: string | null;

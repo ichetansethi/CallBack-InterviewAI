@@ -14,7 +14,7 @@ export function InterviewList() {
   return (
     <>
       <h1 className="font-serif text-3xl">Interview</h1>
-      <p className="mt-2 text-chalk">Pick the set to rehearse. If you left one part-way, it carries on from there.</p>
+      <p className="mt-2 text-graphite">Pick the set to rehearse. If you left one part-way, it carries on from there.</p>
       <div className="mt-8">
         <QueryState query={sets}>
           {(items) => {
@@ -24,19 +24,19 @@ export function InterviewList() {
               return (
                 <p>
                   There is no question set to interview on yet.{' '}
-                  <Link href="/questions" className="text-curtain underline underline-offset-4">Go to Questions</Link>. Example sets cannot be used here.
+                  <Link href="/questions" className="text-ink underline underline-offset-4">Go to Questions</Link>. Example sets cannot be used here.
                 </p>
               );
             }
             return (
               <ul>
                 {real.map((s) => (
-                  <li key={s.id} className="flex justify-between gap-4 border-t border-chalk/40 py-3">
-                    <Link href={`/interview/${s.id}`} className="min-w-0 break-words text-curtain underline underline-offset-4">
+                  <li key={s.id} className="flex justify-between gap-4 border-t border-graphite/40 py-3">
+                    <Link href={`/interview/${s.id}`} className="min-w-0 break-words text-ink underline underline-offset-4">
                       {jdName(s.jdId) || 'Question set'}
-                      <span className="text-chalk"> · {s.questions.length} questions</span>
+                      <span className="text-graphite"> · {s.questions.length} questions</span>
                     </Link>
-                    <span className="shrink-0 font-mono text-sm text-chalk">{formatDate(s.createdAt)}</span>
+                    <span className="shrink-0 font-mono text-sm text-graphite">{formatDate(s.createdAt)}</span>
                   </li>
                 ))}
               </ul>

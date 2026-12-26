@@ -60,16 +60,16 @@ export function JobDescriptions() {
         <QueryState query={list}>
           {(items) =>
             items.length === 0 ? (
-              <p className="text-chalk">None saved yet.</p>
+              <p className="text-graphite">None saved yet.</p>
             ) : (
               <ul>
                 {newestFirst(items, (jd) => jd.createdAt).map((jd) => (
-                  <li key={jd.id} className="flex justify-between gap-4 border-t border-chalk/40 py-3">
+                  <li key={jd.id} className="flex justify-between gap-4 border-t border-graphite/40 py-3">
                     <span className="min-w-0 break-words">
                       {jd.role}
-                      {jd.company && <span className="text-chalk"> · {jd.company}</span>}
+                      {jd.company && <span className="text-graphite"> · {jd.company}</span>}
                     </span>
-                    <span className="shrink-0 font-mono text-sm text-chalk">{formatDate(jd.createdAt)}</span>
+                    <span className="shrink-0 font-mono text-sm text-graphite">{formatDate(jd.createdAt)}</span>
                   </li>
                 ))}
               </ul>

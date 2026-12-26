@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable} ${serif.variable} h-full antialiased`}>
-      <body className="min-h-full bg-paper font-sans text-ink">
+      <body className="min-h-full bg-surface font-sans text-ink">
         <Providers>{children}</Providers>
       </body>
     </html>

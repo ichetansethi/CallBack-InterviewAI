@@ -24,7 +24,7 @@ export function AnalysisStart() {
   return (
     <>
       <h1 className="font-serif text-3xl">Compatibility</h1>
-      <p className="mt-2 text-chalk">How well your resume answers the job, and what to change.</p>
+      <p className="mt-2 text-graphite">How well your resume answers the job, and what to change.</p>
       <ExampleDataBanner />
 
       <div className="mt-8">
@@ -36,7 +36,7 @@ export function AnalysisStart() {
                   return (
                     <p>
                       You need a job description and a resume first.{' '}
-                      <Link href="/documents" className="text-curtain underline underline-offset-4">Add them in Documents</Link>.
+                      <Link href="/documents" className="text-ink underline underline-offset-4">Add them in Documents</Link>.
                     </p>
                   );
                 }
@@ -76,14 +76,14 @@ export function AnalysisStart() {
       {history.length > 0 && (
         <section className="mt-10">
           <h2 className="font-serif text-2xl">Earlier analyses</h2>
-          <p className="text-sm text-chalk">Remembered in this browser only.</p>
+          <p className="text-sm text-graphite">Remembered in this browser only.</p>
           <ul className="mt-3">
             {history.map((a) => (
-              <li key={a.id} className="flex justify-between gap-4 border-t border-chalk/40 py-3">
-                <Link href={`/compatibility/${a.id}`} className="min-w-0 break-words text-curtain underline underline-offset-4">
+              <li key={a.id} className="flex justify-between gap-4 border-t border-graphite/40 py-3">
+                <Link href={`/compatibility/${a.id}`} className="min-w-0 break-words text-ink underline underline-offset-4">
                   {names(a.jdId, a.resumeId) || 'Analysis'}
                 </Link>
-                <span className="shrink-0 font-mono text-sm text-chalk">{formatDate(a.startedAt)}</span>
+                <span className="shrink-0 font-mono text-sm text-graphite">{formatDate(a.startedAt)}</span>
               </li>
             ))}
           </ul>

@@ -8,7 +8,7 @@ export default function DocumentsPage() {
   return (
     <>
       <h1 className="font-serif text-3xl">Documents</h1>
-      <p className="mt-2 text-chalk">The job you are going for, and the resume you are going with.</p>
+      <p className="mt-2 text-graphite">The job you are going for, and the resume you are going with.</p>
       <div className="mt-8 space-y-12">
         <JobDescriptions />
         <Resumes />

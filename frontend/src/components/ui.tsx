@@ -4,7 +4,7 @@ import { errorMessage } from '@/lib/errors';
 
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
-    <p role="status" className="text-chalk">
+    <p role="status" className="text-graphite">
       {label}…
     </p>
   );
@@ -12,10 +12,10 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 
 export function Notice({ children, onRetry }: { children: React.ReactNode; onRetry?: () => void }) {
   return (
-    <div role="alert" className="border-l-2 border-curtain py-1 pl-3">
+    <div role="alert" className="border-l-2 border-ink py-1 pl-3">
       <p>{children}</p>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="mt-1 text-curtain underline underline-offset-4">
+        <button type="button" onClick={onRetry} className="mt-1 text-ink underline underline-offset-4">
           Try again
         </button>
       )}
@@ -36,21 +36,21 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
   return (
     <label className="block">
       <span className="text-sm">{label}</span>
-      <input {...input} className="mt-1 block w-full border-b border-chalk bg-transparent py-2 outline-none focus:border-curtain focus:border-b-2" />
-      {hint && <span className="mt-1 block text-sm text-chalk">{hint}</span>}
+      <input {...input} className="mt-1 block w-full border-b border-graphite bg-transparent py-2 outline-none focus:border-amber focus:border-b-2" />
+      {hint && <span className="mt-1 block text-sm text-graphite">{hint}</span>}
     </label>
   );
 }
 
 export function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button {...props} className="bg-curtain px-5 py-2.5 text-paper disabled:opacity-60" />;
+  return <button {...props} className="bg-amber px-5 py-2.5 text-ink disabled:opacity-60" />;
 }
 
 export function TextArea({ label, ...input }: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <label className="block">
       <span className="text-sm">{label}</span>
-      <textarea {...input} className="mt-1 block w-full border border-chalk bg-transparent p-2 outline-none focus:border-curtain focus:ring-1 focus:ring-curtain" />
+      <textarea {...input} className="mt-1 block w-full border border-graphite bg-transparent p-2 outline-none focus:border-amber focus:ring-1 focus:ring-amber" />
     </label>
   );
 }
@@ -59,7 +59,7 @@ export function Select({ label, children, ...select }: { label: string } & React
   return (
     <label className="block">
       <span className="text-sm">{label}</span>
-      <select {...select} className="mt-1 block w-full border-b border-chalk bg-transparent py-2 outline-none focus:border-b-2 focus:border-curtain">
+      <select {...select} className="mt-1 block w-full border-b border-graphite bg-transparent py-2 outline-none focus:border-b-2 focus:border-amber">
         {children}
       </select>
     </label>

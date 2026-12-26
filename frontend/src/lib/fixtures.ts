@@ -14,6 +14,8 @@ const completed = {
   experienceMatch: 85,
   keywordCoverage: 70,
   semanticSimilarity: 75,
+  overallScore: 78,
+  verdict: 'STRONG',
   suggestions: [
     {
       jdRequirement: 'Spring Boot microservices',
@@ -32,17 +34,49 @@ const unscored = {
   experienceMatch: null,
   keywordCoverage: null,
   semanticSimilarity: null,
+  overallScore: null,
+  verdict: null,
   suggestions: null,
   completedAt: null,
 };
 
-/** Open /compatibility/example-failed to see the failed state. */
+// The other two verdicts, with values as the server would send them.
+const otherVerdicts: Record<string, Partial<Analysis>> = {
+  'example-average': {
+    ...completed,
+    skillsOverlap: 65,
+    experienceMatch: 60,
+    keywordCoverage: 55,
+    semanticSimilarity: 60,
+    overallScore: 60,
+    verdict: 'AVERAGE',
+  },
+  'example-low': {
+    ...completed,
+    skillsOverlap: 30,
+    experienceMatch: 55,
+    keywordCoverage: 45,
+    semanticSimilarity: 50,
+    overallScore: 45,
+    verdict: 'LOW',
+    suggestions: [
+      ...completed.suggestions,
+      { jdRequirement: 'Kubernetes in production', suggestion: 'Describe any service you have run on Kubernetes, …' },
+      { jdRequirement: 'On-call ownership', suggestion: 'Add your on-call experience and an incident you resolved, …' },
+    ],
+  },
+};
+
+/** Open /compatibility/example-failed, example-average or example-low to see those states. */
 export const analysisFixtures: AnalysisApi = {
   // The id carries the start time, so a reload picks up where the pretend run had got to.
   start: async () => ({ analysisId: `example-${Date.now()}`, status: 'PENDING' }),
   get: async (id) => {
     const started = Number(id.replace('example-', '')) || 0;
     const base = { id, jdId: 'example-jd', resumeId: 'example-resume', createdAt: new Date(started || Date.now()).toISOString() };
+    if (otherVerdicts[id]) {
+      return { ...base, ...unscored, ...completed, ...otherVerdicts[id], completedAt: base.createdAt } as Analysis;
+    }
     if (id === 'example-failed') {
       return {
         ...base,

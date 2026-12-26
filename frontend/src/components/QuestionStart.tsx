@@ -41,9 +41,9 @@ export function QuestionStart() {
   return (
     <>
       <h1 className="font-serif text-3xl">Questions</h1>
-      <p className="mt-2 text-chalk">What the interviewer will ask, and why.</p>
+      <p className="mt-2 text-graphite">What the interviewer will ask, and why.</p>
       {USE_FIXTURES && (
-        <p className="mt-4 border border-brass px-3 py-2 text-sm">
+        <p className="mt-4 border border-amber px-3 py-2 text-sm">
           New sets are example data: the model is not being called. Sets you generated earlier are real.
         </p>
       )}
@@ -54,7 +54,7 @@ export function QuestionStart() {
             jdList.length === 0 ? (
               <p>
                 You need a job description first.{' '}
-                <Link href="/documents" className="text-curtain underline underline-offset-4">Add one in Documents</Link>.
+                <Link href="/documents" className="text-ink underline underline-offset-4">Add one in Documents</Link>.
               </p>
             ) : (
               <GenerateForm jds={newestFirst(jdList, (j) => j.createdAt)} />
@@ -69,16 +69,16 @@ export function QuestionStart() {
           <QueryState query={sets}>
             {(items) =>
               items.length === 0 ? (
-                <p className="text-chalk">None yet.</p>
+                <p className="text-graphite">None yet.</p>
               ) : (
                 <ul>
                   {newestFirst(items, (s) => s.createdAt).map((s) => (
-                    <li key={s.id} className="flex justify-between gap-4 border-t border-chalk/40 py-3">
-                      <Link href={`/questions/${s.id}`} className="min-w-0 break-words text-curtain underline underline-offset-4">
+                    <li key={s.id} className="flex justify-between gap-4 border-t border-graphite/40 py-3">
+                      <Link href={`/questions/${s.id}`} className="min-w-0 break-words text-ink underline underline-offset-4">
                         {jdName(s.jdId) || 'Question set'}
-                        <span className="text-chalk"> · {s.questions.length} questions{s.id.startsWith('example-') && ' · example'}</span>
+                        <span className="text-graphite"> · {s.questions.length} questions{s.id.startsWith('example-') && ' · example'}</span>
                       </Link>
-                      <span className="shrink-0 font-mono text-sm text-chalk">{formatDate(s.createdAt)}</span>
+                      <span className="shrink-0 font-mono text-sm text-graphite">{formatDate(s.createdAt)}</span>
                     </li>
                   ))}
                 </ul>
@@ -123,13 +123,13 @@ function GenerateForm({ jds }: { jds: { id: string; role: string; company: strin
         ))}
       </Select>
       {!analysis.checking && (
-        <p className="text-sm text-chalk">
+        <p className="text-sm text-graphite">
           {analysis.id ? (
             'The questions will lean towards the gaps in your latest analysis of this job.'
           ) : (
             <>
               No finished analysis for this job, so the questions follow the description alone.{' '}
-              <Link href="/compatibility" className="text-curtain underline underline-offset-4">Run one first</Link> to target your gaps.
+              <Link href="/compatibility" className="text-ink underline underline-offset-4">Run one first</Link> to target your gaps.
             </>
           )}
         </p>

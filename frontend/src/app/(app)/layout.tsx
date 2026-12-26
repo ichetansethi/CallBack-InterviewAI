@@ -23,11 +23,11 @@ export default function SignedInLayout({ children }: { children: React.ReactNode
   return (
     <div key={token} className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-8 md:flex-row md:gap-12">
       <nav aria-label="Call sheet" className="md:w-48 md:shrink-0">
-        <Link href="/" className="font-mono text-sm text-brass">CALLBACK</Link>
+        <Link href="/" className="font-mono text-sm text-graphite">CALLBACK</Link>
         <Suspense>
           <CallSheet />
         </Suspense>
-        <button type="button" onClick={signOut} className="mt-4 text-sm text-chalk underline underline-offset-4">
+        <button type="button" onClick={signOut} className="mt-4 text-sm text-graphite underline underline-offset-4">
           Sign out
         </button>
       </nav>

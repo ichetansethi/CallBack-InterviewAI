@@ -54,9 +54,9 @@ export function Resumes() {
             type="file"
             name="file"
             accept=".pdf,.docx"
-            className="mt-1 block w-full file:mr-4 file:border file:border-curtain file:bg-transparent file:px-3 file:py-1.5 file:text-curtain"
+            className="mt-1 block w-full file:mr-4 file:border file:border-ink file:bg-transparent file:px-3 file:py-1.5 file:text-ink"
           />
-          <span className="mt-1 block text-sm text-chalk">PDF or DOCX, up to 5 MB.</span>
+          <span className="mt-1 block text-sm text-graphite">PDF or DOCX, up to 5 MB.</span>
         </label>
         {invalid && <Notice>{invalid}</Notice>}
         {add.isError && <Notice>{errorMessage(add.error)}</Notice>}
@@ -75,16 +75,16 @@ export function Resumes() {
         <QueryState query={list}>
           {(items) =>
             items.length === 0 ? (
-              <p className="text-chalk">None uploaded yet.</p>
+              <p className="text-graphite">None uploaded yet.</p>
             ) : (
               <ul>
                 {newestFirst(items, (r) => r.uploadedAt).map((r) => (
-                  <li key={r.id} className="flex justify-between gap-4 border-t border-chalk/40 py-3">
+                  <li key={r.id} className="flex justify-between gap-4 border-t border-graphite/40 py-3">
                     <span className="min-w-0 break-words">
                       {r.originalFilename}
-                      <span className="font-mono text-sm text-chalk"> · {formatSize(r.fileSizeBytes)}</span>
+                      <span className="font-mono text-sm text-graphite"> · {formatSize(r.fileSizeBytes)}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-sm text-chalk">{formatDate(r.uploadedAt)}</span>
+                    <span className="shrink-0 font-mono text-sm text-graphite">{formatDate(r.uploadedAt)}</span>
                   </li>
                 ))}
               </ul>

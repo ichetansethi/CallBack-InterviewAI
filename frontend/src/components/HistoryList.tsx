@@ -20,23 +20,23 @@ export function HistoryList() {
   return (
     <>
       <h1 className="font-serif text-3xl">History</h1>
-      <p className="mt-2 text-chalk">Interviews the coach brought to an end. One you left part-way is not listed.</p>
+      <p className="mt-2 text-graphite">Interviews the coach brought to an end. One you left part-way is not listed.</p>
       <div className="mt-8">
         <QueryState query={history}>
           {(items) =>
             items.length === 0 ? (
               <p>
                 No finished interviews yet.{' '}
-                <Link href="/interview" className="text-curtain underline underline-offset-4">Start one</Link>.
+                <Link href="/interview" className="text-ink underline underline-offset-4">Start one</Link>.
               </p>
             ) : (
               <ul>
                 {newestFirst(items, (s) => s.endedAt).map((s) => (
-                  <li key={s.id} className="flex justify-between gap-4 border-t border-chalk/40 py-3">
-                    <Link href={`/history/${s.id}`} className="min-w-0 break-words text-curtain underline underline-offset-4">
+                  <li key={s.id} className="flex justify-between gap-4 border-t border-graphite/40 py-3">
+                    <Link href={`/history/${s.id}`} className="min-w-0 break-words text-ink underline underline-offset-4">
                       {nameOf(s.questionSetId)}
                     </Link>
-                    <span className="shrink-0 font-mono text-sm text-chalk">{formatDate(s.endedAt)}</span>
+                    <span className="shrink-0 font-mono text-sm text-graphite">{formatDate(s.endedAt)}</span>
                   </li>
                 ))}
               </ul>

@@ -5,14 +5,24 @@
 /* There is no dark mode. This stops the primitives' dark: classes following the OS setting. */
 @custom-variant dark (&:is(.dark *));
 
-/* Approved palette (FRONTEND_NOTES.md). Stage is for the interview room. */
+/* Palette (FRONTEND_NOTES.md). Stage is for the interview room. */
 @theme inline {
-  --color-paper: #f4efe6;
-  --color-ink: #1e1b18;
-  --color-chalk: #6b6359;
-  --color-curtain: #5b1f2a;
-  --color-brass: #b88a3e;
-  --color-stage: #14110f;
+  --color-surface: #f5f6f8;
+  --color-ink: #14161c;
+  --color-stage: #0f1117;
+  --color-amber: #f2b33d;
+  /* Secondary text: a neutral grey, 6.3:1 on surface. */
+  --color-graphite: #565b66;
+  /* Verdicts only. Each text/tint pair is over 7:1. */
+  --color-match-strong: #1f9d55;
+  --color-match-strong-tint: #e6f5ec;
+  --color-match-strong-text: #12572f;
+  --color-match-average: #2f6fde;
+  --color-match-average-tint: #e8f0fc;
+  --color-match-average-text: #1b428a;
+  --color-match-low: #d93a3a;
+  --color-match-low-tint: #fceaea;
+  --color-match-low-text: #8c1d1d;
   --font-sans: var(--font-plex-sans);
   --font-mono: var(--font-plex-mono);
   --font-serif: var(--font-source-serif);
@@ -44,43 +54,49 @@
 
 /* shadcn's variables, mapped to the palette. */
 :root {
-  --background: var(--color-paper);
+  --background: var(--color-surface);
   --foreground: var(--color-ink);
-  --popover: var(--color-paper);
+  --popover: var(--color-surface);
   --popover-foreground: var(--color-ink);
-  --card: var(--color-paper);
+  --card: var(--color-surface);
   --card-foreground: var(--color-ink);
-  --primary: var(--color-curtain);
-  --primary-foreground: var(--color-paper);
-  --secondary: color-mix(in srgb, var(--color-chalk) 14%, var(--color-paper));
+  --primary: var(--color-amber);
+  --primary-foreground: var(--color-ink);
+  --secondary: color-mix(in srgb, var(--color-graphite) 14%, var(--color-surface));
   --secondary-foreground: var(--color-ink);
-  --muted: color-mix(in srgb, var(--color-chalk) 14%, var(--color-paper));
-  --muted-foreground: var(--color-chalk);
-  --accent: var(--color-brass);
-  --accent-foreground: var(--color-stage);
-  --destructive: var(--color-curtain);
-  --border: color-mix(in srgb, var(--color-chalk) 40%, transparent);
-  --input: var(--color-chalk);
-  --ring: var(--color-curtain);
+  --muted: color-mix(in srgb, var(--color-graphite) 14%, var(--color-surface));
+  --muted-foreground: var(--color-graphite);
+  --accent: var(--color-amber);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-ink);
+  --border: color-mix(in srgb, var(--color-graphite) 40%, transparent);
+  --input: var(--color-graphite);
+  --ring: var(--color-amber);
   --radius: 0.125rem;
 }
 
 /* The same names inside the interview room: put class "stage" on its root. */
 .stage {
   --background: var(--color-stage);
-  --foreground: var(--color-paper);
+  --foreground: var(--color-surface);
   --popover: var(--color-stage);
-  --popover-foreground: var(--color-paper);
+  --popover-foreground: var(--color-surface);
   --card: var(--color-stage);
-  --card-foreground: var(--color-paper);
-  --primary: var(--color-paper);
+  --card-foreground: var(--color-surface);
+  --primary: var(--color-amber);
   --primary-foreground: var(--color-ink);
-  --secondary: color-mix(in srgb, var(--color-paper) 10%, var(--color-stage));
-  --secondary-foreground: var(--color-paper);
-  --muted: color-mix(in srgb, var(--color-paper) 10%, var(--color-stage));
-  --muted-foreground: color-mix(in srgb, var(--color-paper) 70%, var(--color-stage));
-  --destructive: var(--color-brass);
-  --border: color-mix(in srgb, var(--color-paper) 25%, transparent);
-  --input: color-mix(in srgb, var(--color-paper) 40%, transparent);
-  --ring: var(--color-brass);
+  --secondary: color-mix(in srgb, var(--color-surface) 10%, var(--color-stage));
+  --secondary-foreground: var(--color-surface);
+  --muted: color-mix(in srgb, var(--color-surface) 10%, var(--color-stage));
+  --muted-foreground: color-mix(in srgb, var(--color-surface) 70%, var(--color-stage));
+  --destructive: var(--color-surface);
+  --border: color-mix(in srgb, var(--color-surface) 25%, transparent);
+  --input: color-mix(in srgb, var(--color-surface) 40%, transparent);
+  --ring: var(--color-amber);
+}
+
+/* Amber focus ring instead of the browser's blue one. */
+:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
 }

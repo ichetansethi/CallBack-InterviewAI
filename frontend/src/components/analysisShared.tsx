@@ -40,7 +40,7 @@ export function useDocumentNames() {
 export function ExampleDataBanner() {
   if (!USE_FIXTURES) return null;
   return (
-    <p className="mt-4 border border-brass px-3 py-2 text-sm">
+    <p className="mt-4 border border-amber px-3 py-2 text-sm">
       Example data. The model is not being called, so these results are not about your documents.
     </p>
   );

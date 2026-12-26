@@ -23,9 +23,9 @@ export default function Home() {
       </div>
       <ol className="mt-6">
         {NEXT.map(([href, title, detail]) => (
-          <li key={href} className="border-t border-chalk/40 py-3">
-            <Link href={href} className="text-curtain underline underline-offset-4">{title}</Link>
-            <p className="text-chalk">{detail}</p>
+          <li key={href} className="border-t border-graphite/40 py-3">
+            <Link href={href} className="text-ink underline underline-offset-4">{title}</Link>
+            <p className="text-graphite">{detail}</p>
           </li>
         ))}
       </ol>

@@ -77,9 +77,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const registering = mode === 'register';
   return (
     <main className="mx-auto w-full max-w-sm px-6 py-16">
-      <p className="font-mono text-sm text-brass">CALLBACK</p>
+      <p className="font-mono text-sm text-graphite">CALLBACK</p>
       <h1 className="mt-2 font-serif text-3xl">{registering ? 'Create your account' : 'Sign in'}</h1>
-      <p className="mt-2 text-chalk">Rehearse the interview before it counts.</p>
+      <p className="mt-2 text-graphite">Rehearse the interview before it counts.</p>
 
       <form onSubmit={onSubmit} className="mt-8 space-y-6">
         {ended && !attempt.isError && <Notice>Your session ended. Sign in again.</Notice>}
@@ -101,9 +101,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </Button>
       </form>
 
-      <p className="mt-8 border-t border-chalk/40 pt-4">
+      <p className="mt-8 border-t border-graphite/40 pt-4">
         {registering ? 'Already have an account? ' : 'New here? '}
-        <Link href={registering ? '/signin' : '/register'} className="text-curtain underline underline-offset-4">
+        <Link href={registering ? '/signin' : '/register'} className="text-ink underline underline-offset-4">
           {registering ? 'Sign in' : 'Create an account'}
         </Link>
       </p>
