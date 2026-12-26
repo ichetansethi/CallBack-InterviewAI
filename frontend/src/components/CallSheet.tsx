@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 
 // Steps without an href are not built yet.
 export const STEPS: { label: string; href?: string }[] = [
-  { label: 'Documents' },
+  { label: 'Documents', href: '/documents' },
   { label: 'Compatibility' },
   { label: 'Questions' },
   { label: 'Interview' },

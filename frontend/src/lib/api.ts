@@ -60,3 +60,24 @@ export const auth = {
     requestJson<{ token: string; expiresAt: string }>('/auth/login', { method: 'POST', body, auth: false }),
   me: () => requestText('/auth/me'),
 };
+
+export type JobDescription = { id: string; role: string; company: string | null; createdAt: string };
+export type NewJobDescription = { role: string; company: string | null; rawText: string };
+
+export const jobDescriptions = {
+  list: () => requestJson<JobDescription[]>('/jd'),
+  create: (body: NewJobDescription) => requestJson<JobDescription>('/jd', { method: 'POST', body }),
+};
+
+export type Resume = { id: string; originalFilename: string; contentType: string; fileSizeBytes: number; uploadedAt: string };
+
+export const resumes = {
+  list: () => requestJson<Resume[]>('/resumes'),
+  upload: (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return requestJson<Resume>('/resumes', { method: 'POST', body });
+  },
+  /** The text extracted at upload. Empty when nothing could be read. */
+  text: (id: string) => requestText(`/resumes/${id}/text`),
+};

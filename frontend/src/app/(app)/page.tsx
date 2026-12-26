@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { QueryState } from '@/components/ui';
 import { auth } from '@/lib/api';
 
@@ -13,7 +14,11 @@ export default function Home() {
         <QueryState query={me}>{(email) => <p>Signed in as {email}.</p>}</QueryState>
       </div>
       <p className="mt-6 border-t border-chalk/40 pt-4 text-chalk">
-        The steps on the left open as they are built, starting with your job description and resume.
+        Start with{' '}
+        <Link href="/documents" className="text-curtain underline underline-offset-4">
+          your job description and resume
+        </Link>
+        . The other steps open as they are built.
       </p>
     </>
   );

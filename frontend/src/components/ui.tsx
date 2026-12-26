@@ -45,3 +45,12 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
 export function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button {...props} className="bg-curtain px-5 py-2.5 text-paper disabled:opacity-60" />;
 }
+
+export function TextArea({ label, ...input }: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <label className="block">
+      <span className="text-sm">{label}</span>
+      <textarea {...input} className="mt-1 block w-full border border-chalk bg-transparent p-2 outline-none focus:border-curtain focus:ring-1 focus:ring-curtain" />
+    </label>
+  );
+}
