@@ -1,0 +1,62 @@
+// The one place that talks to the gateway over HTTP. Shapes and status codes: docs/API_CONTRACT.md.
+
+import { endSession, getToken } from './session';
+
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8080';
+
+export class ApiError extends Error {
+  /** 0 means no response at all: the server is down, or CORS refused the request. */
+  constructor(readonly status: number) {
+    super(`Request failed with status ${status}`);
+  }
+}
+
+type Options = {
+  method?: 'GET' | 'POST';
+  /** Plain objects are sent as JSON, FormData as multipart. */
+  body?: object | FormData;
+  /** Set to false for register and login, where a 401 is not an expired session. */
+  auth?: boolean;
+};
+
+async function send(path: string, { method = 'GET', body, auth = true }: Options): Promise<Response> {
+  const headers: Record<string, string> = {};
+  const token = auth ? getToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const isForm = body instanceof FormData;
+  if (body && !isForm) headers['Content-Type'] = 'application/json';
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: isForm ? body : body && JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0);
+  }
+
+  // Only end the session if the refused token is still the current one.
+  if (response.status === 401 && auth && token === getToken()) endSession();
+  if (!response.ok) throw new ApiError(response.status);
+  return response;
+}
+
+export async function requestJson<T>(path: string, options: Options = {}): Promise<T> {
+  return (await send(path, options)).json() as Promise<T>;
+}
+
+export async function requestText(path: string, options: Options = {}): Promise<string> {
+  return (await send(path, options)).text();
+}
+
+export type Credentials = { email: string; password: string };
+
+export const auth = {
+  register: (body: Credentials) =>
+    requestJson<{ id: string; email: string; createdAt: string }>('/auth/register', { method: 'POST', body, auth: false }),
+  login: (body: Credentials) =>
+    requestJson<{ token: string; expiresAt: string }>('/auth/login', { method: 'POST', body, auth: false }),
+  me: () => requestText('/auth/me'),
+};

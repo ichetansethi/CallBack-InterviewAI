@@ -22,6 +22,8 @@ Next.js (App Router, TypeScript, `src/` dir) + Tailwind + TanStack Query. Runs l
 - [~] Phase 1: voice spike written (`src/app/spike/page.tsx`, `public/pcm-worklet.js`). Type check and lint pass. NOT yet run in a browser: owner must test one full interview in Chrome.
   Run: `cd frontend && npm run dev`, open http://localhost:3000/spike (stack must be up). Sign in/register, pick or 'Create test set', Start interview, say hello first.
   Check: first audio frame log shows the WAV rate; state/progress/turn frames appear (first live test of the text frames); no echo loop; interview ends with close code 1000.
+- [x] Phase 2 (2026-12-26): typed API client (`src/lib/api.ts`), token store (`src/lib/session.ts`), sign in and register, guarded `(app)` route group with the call-sheet rail, shared `Loading`/`Notice`/`QueryState` (`src/components/ui.tsx`). Lint, type check and build pass; register, sign in, sign out and refused-token flows checked in headless Chrome against the live stack. The 429 message was not triggered live.
+  Chalk on Paper is about 3.6:1, below WCAG AA for small text: revisit in Phase 8.
 
 ## Next
-Owner runs the spike and reports what happened (frames seen, echo, close code). Fix issues, then Phase 2: sign in, typed API client, token handling, protected routes.
+Owner checks Phase 2 in the browser, then Phase 3: job description and resume upload. The voice spike still needs the owner's run (Phase 1); `/spike` stays until Phase 6.
