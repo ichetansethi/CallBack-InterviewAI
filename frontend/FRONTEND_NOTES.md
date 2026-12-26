@@ -1,0 +1,27 @@
+# CallBack frontend notes
+
+Running log for the frontend. Read this first in a new chat. Source of truth for the API is `docs/API_CONTRACT.md`; the plan is `FRONTEND_PLAN.md` (not in the repo).
+
+## Stack (confirmed 2026-11-29)
+Next.js (App Router, TypeScript, `src/` dir) + Tailwind + TanStack Query. Runs locally with `npm run dev` on :3000 against the Docker stack; not deployed. Optional last step: add to `docker-compose.yml`.
+
+## Phase 0 decisions
+1. **Audio to server:** raw PCM s16le, 16 kHz, mono, no WAV header, frames <= 64 KB (send 3,200 bytes = 100 ms). Stream continuously, silence included.
+2. **Server to client:** binary WAV (one sentence per frame, read the sample rate from the header) and JSON text frames with `type`: `session`, `progress`, `state` (thinking/listening), `turn`, `error`. The text frames were only tested with stubs when the contract was written; the voice spike is their first live check. Unknown frame types must be ignored, not crash.
+3. **CORS:** already configured on the gateway for localhost:3000 and :5173 (GET/POST/OPTIONS). Call `http://localhost:8080` directly via `NEXT_PUBLIC_API_BASE`. No Next.js proxy.
+4. **Token:** stored in `localStorage` (XSS tradeoff; note in README). The WebSocket needs it in the URL regardless, so it appears in logs. A 401 clears it and goes to sign in.
+5. **Half-duplex:** while the coach speaks, send zero-filled frames instead of mic audio (never stop sending). Test in Chrome for echo.
+6. **Live text in the interview room:** use the new `progress`/`turn` frames: "Question N of M", `reply` captions, a "We heard" line from `heard` (can be wrong), `lastReply` on resume. A `turn` is uncommitted until `state: listening` follows; discard it on `error`. No backend change needed.
+7. **Not built (no backend):** Skip question, Next question, overall score ring, partial live transcript.
+8. **Client-side workarounds:** list endpoints have no ordering, so sort by date client-side. No analysis list endpoint, so keep analysis ids in the browser. 400s name no field, so validate on the client. Registering does not log in, so log in right after.
+
+## Status
+- [x] Phase 0: contract read, decisions above.
+- [x] Next.js app scaffolded in `frontend/`, `@tanstack/react-query` installed, `.env.example` / `.env.local` added.
+- [x] Design direction approved 2026-11-29: Paper #F4EFE6, Ink #1E1B18, Chalk #857C70, Curtain #5B1F2A, Brass #B88A3E, Stage #14110F. Source Serif 4 (headings, coach captions), IBM Plex Sans (UI), IBM Plex Mono (numbers). Quiet backstage app, dark stage interview room, spotlight is the only motion. Left 'call sheet' step rail, single reading column, thin rules instead of cards.
+- [~] Phase 1: voice spike written (`src/app/spike/page.tsx`, `public/pcm-worklet.js`). Type check and lint pass. NOT yet run in a browser: owner must test one full interview in Chrome.
+  Run: `cd frontend && npm run dev`, open http://localhost:3000/spike (stack must be up). Sign in/register, pick or 'Create test set', Start interview, say hello first.
+  Check: first audio frame log shows the WAV rate; state/progress/turn frames appear (first live test of the text frames); no echo loop; interview ends with close code 1000.
+
+## Next
+Owner runs the spike and reports what happened (frames seen, echo, close code). Fix issues, then Phase 2: sign in, typed API client, token handling, protected routes.
