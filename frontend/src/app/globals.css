@@ -1,4 +1,9 @@
 @import "tailwindcss";
+/* Needed by the shadcn primitives: dialog animations and their data-state variants. */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* There is no dark mode. This stops the primitives' dark: classes following the OS setting. */
+@custom-variant dark (&:is(.dark *));
 
 /* Approved palette (FRONTEND_NOTES.md). Stage is for the interview room. */
 @theme inline {
@@ -11,4 +16,71 @@
   --font-sans: var(--font-plex-sans);
   --font-mono: var(--font-plex-mono);
   --font-serif: var(--font-source-serif);
+  --font-heading: var(--font-source-serif);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+}
+
+/* shadcn's variables, mapped to the palette. */
+:root {
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --popover: var(--color-paper);
+  --popover-foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --primary: var(--color-curtain);
+  --primary-foreground: var(--color-paper);
+  --secondary: color-mix(in srgb, var(--color-chalk) 14%, var(--color-paper));
+  --secondary-foreground: var(--color-ink);
+  --muted: color-mix(in srgb, var(--color-chalk) 14%, var(--color-paper));
+  --muted-foreground: var(--color-chalk);
+  --accent: var(--color-brass);
+  --accent-foreground: var(--color-stage);
+  --destructive: var(--color-curtain);
+  --border: color-mix(in srgb, var(--color-chalk) 40%, transparent);
+  --input: var(--color-chalk);
+  --ring: var(--color-curtain);
+  --radius: 0.125rem;
+}
+
+/* The same names inside the interview room: put class "stage" on its root. */
+.stage {
+  --background: var(--color-stage);
+  --foreground: var(--color-paper);
+  --popover: var(--color-stage);
+  --popover-foreground: var(--color-paper);
+  --card: var(--color-stage);
+  --card-foreground: var(--color-paper);
+  --primary: var(--color-paper);
+  --primary-foreground: var(--color-ink);
+  --secondary: color-mix(in srgb, var(--color-paper) 10%, var(--color-stage));
+  --secondary-foreground: var(--color-paper);
+  --muted: color-mix(in srgb, var(--color-paper) 10%, var(--color-stage));
+  --muted-foreground: color-mix(in srgb, var(--color-paper) 70%, var(--color-stage));
+  --destructive: var(--color-brass);
+  --border: color-mix(in srgb, var(--color-paper) 25%, transparent);
+  --input: color-mix(in srgb, var(--color-paper) 40%, transparent);
+  --ring: var(--color-brass);
 }

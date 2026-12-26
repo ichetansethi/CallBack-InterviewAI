@@ -34,6 +34,18 @@ Next.js (App Router, TypeScript, `src/` dir) + Tailwind + TanStack Query. Runs l
 - [x] Phase 7 (2026-12-26): `/history` and `/history/[id]` (transcript, feedback; polls every 3 s until feedback arrives, gives up 90 s after the interview ended; no polling if there were no answers). Calls are live, with one example interview mixed in under `USE_FIXTURES` (`/history/example-no-feedback` shows the unavailable state). Live list/detail checked with temporary database rows, not with an interview that really ran.
 - [x] Phase 8 (2026-12-26): Chalk darkened #857C70 → #6B6359 (3.6:1 was below 4.5:1 on Paper), home page lists the five steps, tab titles, not-found page, create-next-app leftovers removed, `tsconfig.tsbuildinfo` untracked, READMEs written. Lint, typegen + tsc and build pass; browser flows re-run with no console errors.
 
+## Added components and libraries (design pass, 2026-12-26)
+| What | Source | Licence |
+|---|---|---|
+| `button`, `input`, `label`, `tabs`, `dialog`, `sonner`, `progress`, `skeleton` in `src/components/shadcn/`, restyled | shadcn/ui registry, style `radix-nova` (`npx shadcn@latest add`) | MIT |
+| `radix-ui`, `sonner`, `tw-animate-css`, `shadcn` (dev, for its CSS) | required by the above (npm) | MIT |
+| `class-variance-authority` / `lucide-react` | required by the above (npm) | Apache-2.0 / ISC |
+| `motion`, `clsx`, `tailwind-merge` | npm | MIT |
+
+- The `@aceternity` registry is in `components.json`; **no Aceternity component has been added**.
+- shadcn variables are mapped to the palette in `globals.css`; class `stage` switches them for dark surfaces. Portals (dialog, toast) render outside it.
+- No screen uses the new components yet; `components/ui.tsx` is unchanged.
+
 ## Still open
 - One real spoken interview, with headphones and without (echo, turn detection, playback, ending).
 - Set `USE_FIXTURES = false` once the Groq quota resets and check analyze/poll and question generation live.
