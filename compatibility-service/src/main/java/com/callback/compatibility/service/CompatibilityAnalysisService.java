@@ -10,6 +10,7 @@ import com.callback.compatibility.exception.CompatibilityAnalysisNotFoundExcepti
 import com.callback.compatibility.model.AnalysisStatus;
 import com.callback.compatibility.model.CompatibilityAnalysis;
 import com.callback.compatibility.repository.CompatibilityAnalysisRepository;
+import com.callback.compatibility.scoring.MatchAssessment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -107,11 +108,16 @@ public class CompatibilityAnalysisService {
                         .map(s -> new SuggestionResponse(s.getJdRequirement(), s.getSuggestion()))
                         .toList()
                 : null;
+        MatchAssessment match = analysis.getStatus() == AnalysisStatus.COMPLETED
+                ? MatchAssessment.of(analysis.getSkillsOverlap(), analysis.getExperienceMatch(),
+                        analysis.getKeywordCoverage(), analysis.getSemanticSimilarity())
+                : MatchAssessment.NONE;
         return new AnalyzeResponse(
                 analysis.getId(), analysis.getJdId(), analysis.getResumeId(),
                 analysis.getStatus(), analysis.getFailureReason(),
                 analysis.getSkillsOverlap(), analysis.getExperienceMatch(),
                 analysis.getKeywordCoverage(), analysis.getSemanticSimilarity(),
-                suggestions, analysis.getCreatedAt(), analysis.getCompletedAt());
+                suggestions, analysis.getCreatedAt(), analysis.getCompletedAt(),
+                match.overallScore(), match.verdict());
     }
 }

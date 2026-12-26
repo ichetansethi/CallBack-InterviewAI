@@ -272,7 +272,7 @@ Codes: same as `GET /resumes/{id}`. There is **no endpoint to download the origi
 
 ### `GET /compatibility/{id}` (auth)
 
-Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN_PROGRESS` → `COMPLETED` | `FAILED`. Scores and `suggestions` are **`null` until `COMPLETED`**. `suggestions: []` means "no gaps found", while `null` means "not scored". `failureReason` is set only when `FAILED`.
+Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN_PROGRESS` → `COMPLETED` | `FAILED`. Scores, `suggestions`, `overallScore` and `verdict` are **`null` until `COMPLETED`**. `suggestions: []` means "no gaps found", while `null` means "not scored". `failureReason` is set only when `FAILED`.
 
 **Timing observed:** 2 min 36 s from 202 to `COMPLETED`, with embeddings on local Ollama. Poll every 3–5 s with a long overall timeout (several minutes). Also keep the rate limit in mind.
 
@@ -280,7 +280,8 @@ Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN
 ```json
 {"id":"<analysisId>","jdId":"<jdId>","resumeId":"<resumeId>","status":"IN_PROGRESS","failureReason":null,
  "skillsOverlap":null,"experienceMatch":null,"keywordCoverage":null,"semanticSimilarity":null,
- "suggestions":null,"createdAt":"2026-11-29T15:12:24.553689Z","completedAt":null}
+ "suggestions":null,"createdAt":"2026-11-29T15:12:24.553689Z","completedAt":null,
+ "overallScore":null,"verdict":null}
 ```
 
 `200 OK`, completed ✅
@@ -291,16 +292,32 @@ Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN
    {"jdRequirement":"Spring Boot microservices","suggestion":"Add a specific bullet point describing experience designing, developing, and deploying Spring Boot microservices (e.g., …)."},
    {"jdRequirement":"PostgreSQL query tuning","suggestion":"Add a bullet point in the experience section describing specific PostgreSQL query tuning work, …"}
  ],
- "createdAt":"2026-11-29T15:12:24.553689Z","completedAt":"2026-11-29T15:15:00.960214Z"}
+ "createdAt":"2026-11-29T15:12:24.553689Z","completedAt":"2026-11-29T15:15:00.960214Z",
+ "overallScore":78,"verdict":"STRONG"}
 ```
 Scores are integers (0–100 in every sample seen). The live response had 5 suggestions; this sample shows 2.
+
+**`overallScore` and `verdict`** are computed by the server each time the analysis is read. They are not stored.
+
+- `overallScore` (integer): the average of `skillsOverlap`, `experienceMatch`, `keywordCoverage` and `semanticSimilarity`, rounded to the nearest integer, halves up (77.5 → 78).
+- `verdict`:
+
+| `verdict` | Rule |
+|---|---|
+| `STRONG` | `overallScore` ≥ 75 |
+| `AVERAGE` | `overallScore` 50–74 |
+| `LOW` | `overallScore` < 50 |
+
+- **Skills override:** `verdict` is `LOW` whenever `skillsOverlap` < 40, whatever `overallScore` is. `overallScore` itself is not changed.
+- **Null rules:** both are `null` while `PENDING` or `IN_PROGRESS`, when `FAILED`, and if any of the four scores is missing.
 
 `200 OK`, failed ✅ (captured while the embedding service was unreachable)
 ```json
 {"id":"<analysisId>","jdId":"<jdId>","resumeId":"<resumeId>","status":"FAILED",
  "failureReason":"The embedding service returned an error or could not be reached; submit the analysis again later",
  "skillsOverlap":null,"experienceMatch":null,"keywordCoverage":null,"semanticSimilarity":null,"suggestions":null,
- "createdAt":"2026-11-29T15:11:42.404580Z","completedAt":"2026-11-29T15:11:43.013897Z"}
+ "createdAt":"2026-11-29T15:11:42.404580Z","completedAt":"2026-11-29T15:11:43.013897Z",
+ "overallScore":null,"verdict":null}
 ```
 
 `failureReason` is human-readable and can be shown to the user as-is. The full set, from `AnalysisFailureReasons.java`:
