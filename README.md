@@ -97,6 +97,20 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/jd \
   -d '{"role":"Backend Engineer","rawText":"Java 21, Spring Boot, Kafka, PostgreSQL."}'   # 201
 ```
 
+## Frontend
+
+With the stack up, run the web app:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env.local
+npm run dev                 # http://localhost:3000
+```
+
+It needs Node 22. Analysis and question generation currently show example data; see
+[frontend/README.md](frontend/README.md) for that switch, the screens and the token-storage tradeoff.
+
 ## Cost and latency
 
 Every model call logs one `llm_usage` line (feature, model, outcome, tokens, duration), and every

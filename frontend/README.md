@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CallBack frontend
 
-## Getting Started
-
-First, run the development server:
+Next.js 16 (App Router), React, TypeScript, Tailwind and TanStack Query. It talks to the gateway
+directly from the browser. Start the backend first (see the [root README](../README.md#quickstart)).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local   # NEXT_PUBLIC_API_BASE, default http://localhost:8080
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The gateway only accepts browser requests from ports 3000 and 5173.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Checks: `npm run lint`, then `npx next typegen && npx tsc --noEmit --incremental false`, then
+`npm run build`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Screens
 
-## Learn More
+| Path | What it does |
+|---|---|
+| `/signin`, `/register` | Account |
+| `/documents` | Job descriptions and resume upload (PDF or DOCX, up to 5 MB) |
+| `/compatibility` | Resume against a job description: scores and suggested changes |
+| `/questions` | Question sets, with the reason for each question |
+| `/interview` | The spoken interview. Use headphones |
+| `/history` | Transcripts and feedback of finished interviews |
 
-To learn more about Next.js, take a look at the following resources:
+## Example data
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`USE_FIXTURES` in `src/lib/fixtures.ts` is **on**. Starting an analysis and generating questions
+then return the sample JSON from [the API contract](../docs/API_CONTRACT.md) without calling the
+model, and history shows one example interview beside your real ones. Set it to `false` to use
+the real backend. You need it off to interview, because an interview needs a real question set.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Worth knowing
 
-## Deploy on Vercel
+- **The login token is kept in `localStorage`**, so any script injected into the page could read
+  it. An `HttpOnly` cookie would prevent that but needs backend support. The interview WebSocket
+  also takes the token in its URL, so it can show up in server logs.
+- The backend has no list of analyses, so their ids are remembered per account in the browser.
+- The interview is half-duplex: the microphone sends silence while the coach thinks or speaks.
+- Only Chrome has been used to check the screens.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Design decisions and progress are in [FRONTEND_NOTES.md](FRONTEND_NOTES.md).

@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import { JobDescriptions } from '@/components/JobDescriptions';
 import { Resumes } from '@/components/Resumes';
+
+export const metadata: Metadata = { title: 'Documents' };
 
 export default function DocumentsPage() {
   return (

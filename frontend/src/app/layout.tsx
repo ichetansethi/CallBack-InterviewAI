@@ -8,7 +8,7 @@ const mono = IBM_Plex_Mono({ variable: '--font-plex-mono', subsets: ['latin'], w
 const serif = Source_Serif_4({ variable: '--font-source-serif', subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'CallBack',
+  title: { default: 'CallBack', template: '%s · CallBack' },
   description: 'Practise the interview before it counts.',
 };
 
