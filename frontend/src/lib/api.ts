@@ -1,5 +1,6 @@
 // The one place that talks to the gateway over HTTP. Shapes and status codes: docs/API_CONTRACT.md.
 
+import { analysisFixtures, USE_FIXTURES } from './fixtures';
 import { endSession, getToken } from './session';
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8080';
@@ -81,3 +82,31 @@ export const resumes = {
   /** The text extracted at upload. Empty when nothing could be read. */
   text: (id: string) => requestText(`/resumes/${id}/text`),
 };
+
+export type Analysis = {
+  id: string;
+  jdId: string;
+  resumeId: string;
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+  failureReason: string | null;
+  /** Scores and suggestions are null until COMPLETED. An empty list means no gaps. */
+  skillsOverlap: number | null;
+  experienceMatch: number | null;
+  keywordCoverage: number | null;
+  semanticSimilarity: number | null;
+  suggestions: { jdRequirement: string; suggestion: string }[] | null;
+  createdAt: string;
+  completedAt: string | null;
+};
+
+export type AnalysisApi = {
+  start: (body: { jdId: string; resumeId: string }) => Promise<{ analysisId: string; status: Analysis['status'] }>;
+  get: (id: string) => Promise<Analysis>;
+};
+
+const liveAnalyses: AnalysisApi = {
+  start: (body) => requestJson('/compatibility/analyze', { method: 'POST', body }),
+  get: (id) => requestJson(`/compatibility/${encodeURIComponent(id)}`),
+};
+
+export const analyses = USE_FIXTURES ? analysisFixtures : liveAnalyses;

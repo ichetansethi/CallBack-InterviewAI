@@ -33,6 +33,17 @@ export function getToken(): string | null {
   return read()?.token ?? null;
 }
 
+/** The signed-in email, read from the token. For naming things stored in this browser. */
+export function getUser(): string | null {
+  const payload = getToken()?.split('.')[1];
+  if (!payload) return null;
+  try {
+    return (JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { sub: string }).sub;
+  } catch {
+    return null;
+  }
+}
+
 export function startSession(session: Session) {
   ended = false;
   localStorage.setItem(KEY, JSON.stringify(session));

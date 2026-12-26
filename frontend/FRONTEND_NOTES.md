@@ -25,6 +25,9 @@ Next.js (App Router, TypeScript, `src/` dir) + Tailwind + TanStack Query. Runs l
 - [x] Phase 2 (2026-12-26): typed API client (`src/lib/api.ts`), token store (`src/lib/session.ts`), sign in and register, guarded `(app)` route group with the call-sheet rail, shared `Loading`/`Notice`/`QueryState` (`src/components/ui.tsx`). Lint, type check and build pass; register, sign in, sign out and refused-token flows checked in headless Chrome against the live stack. The 429 message was not triggered live.
   Chalk on Paper is about 3.6:1, below WCAG AA for small text: revisit in Phase 8.
 - [x] Phase 3 (2026-12-26): `/documents`: add a job description, upload a resume (checked first: PDF/DOCX, not empty, 5 MB), both lists newest first, warning when no text could be read from a resume. Lint, type check and build pass; checked in headless Chrome against the live stack.
+- [x] Phase 4 (2026-12-26): `/compatibility` (start, earlier analyses) and `/compatibility/[id]` (polls every 4 s, gives up after 10 min; scores, gaps, failed state, "Run it again" = new POST). Analysis ids are kept in localStorage per account. Checked in headless Chrome with example data only: **the live analyze/poll calls have not been run**.
+  **Example-data switch: `USE_FIXTURES` in `src/lib/fixtures.ts`** (currently `true`, shows a banner). `/compatibility/example-failed` shows the failed state.
+  The API returns no reasoning per score, so each score shows what it measures and the gap list is the explanation.
 
 ## Next
-Owner checks Phases 2 and 3 in the browser, then Phase 4: compatibility screen (fixtures behind one switch while the Groq quota is exhausted). The voice spike still needs the owner's run (Phase 1); `/spike` stays until Phase 6.
+Owner checks Phase 4, then Phase 5: question sets. Set `USE_FIXTURES = false` once the Groq quota resets and check the live calls. The voice spike still needs the owner's run (Phase 1); `/spike` stays until Phase 6.

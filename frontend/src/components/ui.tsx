@@ -54,3 +54,14 @@ export function TextArea({ label, ...input }: { label: string } & React.Textarea
     </label>
   );
 }
+
+export function Select({ label, children, ...select }: { label: string } & React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <label className="block">
+      <span className="text-sm">{label}</span>
+      <select {...select} className="mt-1 block w-full border-b border-chalk bg-transparent py-2 outline-none focus:border-b-2 focus:border-curtain">
+        {children}
+      </select>
+    </label>
+  );
+}
