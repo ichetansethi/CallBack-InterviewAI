@@ -5,7 +5,7 @@ import type { Analysis, AnalysisApi, QuestionApi, QuestionSet, Session, SessionA
 import { getUser } from './session';
 
 /** THE SWITCH. Set to false to call the real backend. */
-export const USE_FIXTURES = true;
+export const USE_FIXTURES = false;
 
 const completed = {
   status: 'COMPLETED',
