@@ -55,7 +55,7 @@ The interview stage keeps only its existing spotlight.
 
 ## Palette (design pass 2, 2026-12-26; replaces the colours in the 2026-11-29 design line above)
 Surface #F5F6F8, ink #14161C, stage #0F1117, accent amber #F2B33D (primary buttons with ink text, focus ring, listening dot, rules). Secondary text is a neutral grey "graphite" #565B66. Curtain, brass, chalk and paper are gone. Fonts unchanged.
-Amber is never used as small text on the light surface (1.7:1). **Open:** the amber focus ring is also only 1.7:1 there, under the 3:1 guideline.
+Amber is never used as small text on the light surface (1.7:1). The amber focus ring has a 1px ink outer edge for the same reason.
 Blue, green and red are for verdicts only: `match-strong` #1F9D55, `match-average` #2F6FDE, `match-low` #D93A3A, each with `-tint` and `-text`.
 The compatibility result shows the server's `verdict` and `overallScore` (never computed here), always with a label and icon. `/compatibility/example-average` and `example-low` show those layouts with example data.
 

@@ -95,8 +95,10 @@
   --ring: var(--color-amber);
 }
 
-/* Amber focus ring instead of the browser's blue one. */
+/* Amber focus ring with a 1px ink edge, so it also shows on the light surface. The shadow is 3px and
+   the outline covers its inner 2px. Unlayered on purpose: it wins over the utilities' outline-none. */
 :focus-visible {
   outline: 2px solid var(--color-amber);
-  outline-offset: 2px;
+  outline-offset: 0;
+  box-shadow: 0 0 0 3px var(--color-ink);
 }
