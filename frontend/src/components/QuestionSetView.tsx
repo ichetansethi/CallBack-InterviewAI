@@ -27,6 +27,11 @@ export function QuestionSetView() {
           {(data) => (
             <>
               <p className="text-chalk">{[jdName(data.jdId), formatDate(data.createdAt)].filter(Boolean).join(' · ')}</p>
+              {!data.id.startsWith('example-') && (
+                <p className="mt-3">
+                  <Link href={`/interview/${data.id}`} className="text-curtain underline underline-offset-4">Rehearse these</Link>
+                </p>
+              )}
               {/* Returned in interview order. */}
               <ol className="mt-4">
                 {data.questions.map((q, i) => (

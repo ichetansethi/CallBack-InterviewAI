@@ -8,7 +8,7 @@ export const STEPS: { label: string; href?: string }[] = [
   { label: 'Documents', href: '/documents' },
   { label: 'Compatibility', href: '/compatibility' },
   { label: 'Questions', href: '/questions' },
-  { label: 'Interview' },
+  { label: 'Interview', href: '/interview' },
   { label: 'History' },
 ];
 
