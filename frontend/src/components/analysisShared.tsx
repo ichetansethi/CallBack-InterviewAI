@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { analyses, ApiError, jobDescriptions, resumes } from '@/lib/api';
+import { analyses, ApiError, jobDescriptions, questionSets, resumes } from '@/lib/api';
 import { rememberAnalysis } from '@/lib/analysisHistory';
 import { errorMessage } from '@/lib/errors';
 import { USE_FIXTURES } from '@/lib/fixtures';
@@ -51,5 +51,16 @@ export function useJdName() {
   return (jdId: string) => {
     const jd = jds.data?.find((j) => j.id === jdId);
     return jd ? [jd.role, jd.company].filter(Boolean).join(', ') : '';
+  };
+}
+
+/** Names an interview by the job its question set was written for. */
+export function useSessionName() {
+  const sets = useQuery({ queryKey: ['questions'], queryFn: questionSets.list });
+  const jdName = useJdName();
+  return (questionSetId: string) => {
+    if (questionSetId === 'example-set') return 'Example interview';
+    const set = sets.data?.find((s) => s.id === questionSetId);
+    return (set && jdName(set.jdId)) || 'Interview';
   };
 }

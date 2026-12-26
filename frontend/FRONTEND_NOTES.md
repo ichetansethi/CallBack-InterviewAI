@@ -31,6 +31,7 @@ Next.js (App Router, TypeScript, `src/` dir) + Tailwind + TanStack Query. Runs l
 - [x] Phase 5 (2026-12-26): `/questions` (generate from a JD, adds the newest COMPLETED analysis of that JD known to this browser; list) and `/questions/[id]` (questions with rationale). With `USE_FIXTURES`, only generating is faked; list and detail are live, with `example-…` sets mixed in. **Live generate not run**; a real set's detail page not seen yet.
 - [x] Phase 6 (2026-12-26): `/interview` (pick a real set) and `/interview/[id]` (the room; `lib/useInterview.ts` for mic/socket/audio, `lib/interview.ts` for state). `/spike` is removed (see git history); `public/pcm-worklet.js` stays. `/history` is a placeholder.
   Checked in headless Chrome with a fake mic: live server for connect, progress and unknown-set only; turns, errors, drop/resume and ending with a stand-in socket. **No real spoken interview has been run** (not in the spike either).
+- [x] Phase 7 (2026-12-26): `/history` and `/history/[id]` (transcript, feedback; polls every 3 s until feedback arrives, gives up 90 s after the interview ended; no polling if there were no answers). Calls are live, with one example interview mixed in under `USE_FIXTURES` (`/history/example-no-feedback` shows the unavailable state). Live list/detail checked with temporary database rows, not with an interview that really ran.
 
 ## Next
-Owner does one real spoken interview once the Groq quota resets (check echo, turn detection, audio playback, ending). Then Phase 7: history.
+Owner checks Phase 7, then Phase 8: polish, README section, final lint and type check. Still open: one real spoken interview, and `USE_FIXTURES = false` once the Groq quota resets.

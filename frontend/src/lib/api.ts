@@ -1,6 +1,6 @@
 // The one place that talks to the gateway over HTTP. Shapes and status codes: docs/API_CONTRACT.md.
 
-import { analysisFixtures, exampleGeneration, USE_FIXTURES } from './fixtures';
+import { analysisFixtures, exampleGeneration, exampleHistory, USE_FIXTURES } from './fixtures';
 import { endSession, getToken } from './session';
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8080';
@@ -128,3 +128,31 @@ const liveQuestionSets: QuestionApi = {
 };
 
 export const questionSets = USE_FIXTURES ? exampleGeneration(liveQuestionSets) : liveQuestionSets;
+
+export type SessionSummary = { id: string; questionSetId: string; status: string; startedAt: string; endedAt: string };
+
+export type Session = SessionSummary & {
+  /** Candidate text is raw speech-to-text output, with stray spaces and newlines. */
+  transcript: { turnIndex: number; speaker: 'CANDIDATE' | 'COACH'; text: string; questionRationale: string | null }[];
+  /** Null while being written, and for good if that fails. Scores are 1 to 10. */
+  feedback: {
+    overallSummary: string;
+    clarityScore: number;
+    structureScore: number;
+    technicalDepthScore: number;
+    createdAt: string;
+    perQuestion: { questionText: string; feedbackText: string }[];
+  } | null;
+};
+
+export type SessionApi = {
+  list: () => Promise<SessionSummary[]>;
+  get: (id: string) => Promise<Session>;
+};
+
+const liveSessions: SessionApi = {
+  list: () => requestJson('/sessions'),
+  get: (id) => requestJson(`/sessions/${encodeURIComponent(id)}`),
+};
+
+export const sessions = USE_FIXTURES ? exampleHistory(liveSessions) : liveSessions;

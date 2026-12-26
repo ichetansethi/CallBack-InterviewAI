@@ -5,7 +5,7 @@
 
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { API_BASE } from './api';
-import { initialState, reduce, type InterviewEvent, type ServerFrame } from './interview';
+import { initialState, markEnded, reduce, type InterviewEvent, type ServerFrame } from './interview';
 import { endSession, getToken } from './session';
 
 type Audio = {
@@ -138,7 +138,8 @@ export function useInterview(questionSetId: string, onLevel: (level: number) => 
       audio.mic?.disconnect();
       audio.stream?.getTracks().forEach((track) => track.stop());
       if (code === 1008 && reason === 'invalid token') return endSession();
-      if (code !== 1000) failures.current += 1;
+      if (code === 1000) markEnded();
+      else failures.current += 1;
       send({ type: 'closed', code });
     };
 

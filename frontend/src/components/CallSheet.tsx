@@ -9,7 +9,7 @@ export const STEPS: { label: string; href?: string }[] = [
   { label: 'Compatibility', href: '/compatibility' },
   { label: 'Questions', href: '/questions' },
   { label: 'Interview', href: '/interview' },
-  { label: 'History' },
+  { label: 'History', href: '/history' },
 ];
 
 export function CallSheet() {

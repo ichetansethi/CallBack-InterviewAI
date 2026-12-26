@@ -1,7 +1,7 @@
 // Example data for the endpoints that call the model, for while the Groq daily quota is exhausted.
 // Copied from docs/API_CONTRACT.md. To remove: delete this file and follow the type errors.
 
-import type { Analysis, AnalysisApi, QuestionApi, QuestionSet } from './api';
+import type { Analysis, AnalysisApi, QuestionApi, QuestionSet, Session, SessionApi } from './api';
 import { getUser } from './session';
 
 /** THE SWITCH. Set to false to call the real backend. */
@@ -105,5 +105,60 @@ export function exampleGeneration(live: QuestionApi): QuestionApi {
       localStorage.setItem(setsKey(), JSON.stringify([set, ...stored].slice(0, 20)));
       return { ...set, questions };
     },
+  };
+}
+
+// The example interview's feedback "arrives" a few seconds after first opening it, to show the waiting state.
+let firstOpened = 0;
+
+function exampleSession(id: string): Session {
+  // Open /history/example-no-feedback to see feedback that never arrived.
+  const never = id === 'example-no-feedback';
+  firstOpened ||= Date.now();
+  const endedAt = new Date(never ? firstOpened - 3600_000 : firstOpened).toISOString();
+  return {
+    id,
+    questionSetId: 'example-set',
+    status: 'COMPLETED',
+    startedAt: endedAt,
+    endedAt,
+    transcript: [
+      { turnIndex: 0, speaker: 'CANDIDATE', text: " Hi, I'm ready to start.\n", questionRationale: null },
+      {
+        turnIndex: 1,
+        speaker: 'COACH',
+        text: 'Hello, thank you for joining us. Could you walk us through the architecture of a Spring Boot microservice you built …?',
+        questionRationale: 'The JD requires 5+ years of Java and Spring Boot microservices experience. …',
+      },
+      { turnIndex: 2, speaker: 'CANDIDATE', text: ' Actually, I need to stop the interview now, please end it here, I have nothing more to\n add.\n', questionRationale: null },
+      { turnIndex: 3, speaker: 'COACH', text: 'Thank you for your time. We’ll be in touch soon. Have a great day!', questionRationale: null },
+    ],
+    feedback:
+      never || Date.now() - firstOpened < 8000
+        ? null
+        : {
+            overallSummary: 'The candidate terminated the interview before answering the technical question, …',
+            clarityScore: 2,
+            structureScore: 1,
+            technicalDepthScore: 1,
+            createdAt: new Date().toISOString(),
+            perQuestion: [
+              {
+                questionText: 'Could you walk us through the architecture of a Spring Boot microservice …?',
+                feedbackText: 'The candidate responded only with a request to end the interview, …',
+              },
+            ],
+          },
+  };
+}
+
+/** The history calls stay real, with one example interview mixed into the list. */
+export function exampleHistory(live: SessionApi): SessionApi {
+  return {
+    list: async () => {
+      const { id, questionSetId, status, startedAt, endedAt } = exampleSession('example-session');
+      return [{ id, questionSetId, status, startedAt, endedAt }, ...(await live.list())];
+    },
+    get: async (id) => (id.startsWith('example-') ? exampleSession(id) : live.get(id)),
   };
 }

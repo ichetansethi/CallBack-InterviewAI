@@ -1,6 +1,13 @@
 // What the interview room shows, as a pure function of what the server and the audio do.
 // Frames and close codes: docs/API_CONTRACT.md §9.
 
+// A finished interview takes a moment to show up in history, which checks again if one just ended.
+let endedAt = 0;
+export const markEnded = () => {
+  endedAt = Date.now();
+};
+export const lastEnded = () => endedAt;
+
 export type Progress = { exchange: number; questionIndex: number; questionCount: number; followUps: number };
 
 export type ServerFrame =
