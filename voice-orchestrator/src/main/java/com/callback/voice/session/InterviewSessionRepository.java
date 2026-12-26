@@ -13,9 +13,9 @@ public class InterviewSessionRepository {
 
     private static final String KEY_PREFIX = "voice:session:";
 
-    // Bounds how long an abandoned session lingers in Redis; refreshed on every save so an
+    // How long an abandoned session stays resumable in Redis; refreshed on every save, so an
     // active interview never expires mid-conversation.
-    private static final Duration TTL = Duration.ofHours(2);
+    private static final Duration TTL = Duration.ofHours(48);
 
     private final ReactiveRedisTemplate<String, InterviewSessionState> redisTemplate;
 

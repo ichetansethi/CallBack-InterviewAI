@@ -374,7 +374,7 @@ A session appears here **only after an interview ends by the interviewer's `end`
 ```json
 [{"id":"<sessionId>","questionSetId":"<questionSetId>","status":"COMPLETED","startedAt":"2026-11-29T15:16:30.843451Z","endedAt":"2026-11-29T15:17:06.700230Z"}]
 ```
-`status`: the enum is `COMPLETED | ABANDONED`, but **nothing in the code writes `ABANDONED`**, so expect only `COMPLETED`. `startedAt` is when the interview's Redis session was first created (the first successful WebSocket connect for that question set), not when the first answer was given.
+`status`: the enum is `COMPLETED | ABANDONED`, but **nothing in the code writes `ABANDONED`**, so expect only `COMPLETED`. An abandoned interview expires from Redis 48 hours after its last save and writes no history row. `startedAt` is when the interview's Redis session was first created (the first successful WebSocket connect for that question set), not when the first answer was given.
 
 Codes: 200 ✅, 401 ✅.
 
@@ -538,9 +538,9 @@ A browser cannot read that 429: it fires `onerror`, then `onclose` with **1006**
 
 ### Reconnects and resume
 
-- The interview lives in Redis under (user, questionSetId) for **2 hours after its last committed turn** (the timer restarts on every turn). Reconnecting within that window with the same `token` user and `questionSetId` **resumes at the same question**. The ack's `sessionId` is the same as before.
+- The interview lives in Redis under (user, questionSetId) for **48 hours after its last committed turn** (the timer restarts on every turn). Reconnecting within that window with the same `token` user and `questionSetId` **resumes at the same question**. The ack's `sessionId` is the same as before.
 - **On resume the server does not repeat the current question.** As on a fresh connect, it waits silently for the candidate to speak. The `progress` frame's `lastReply` 🧪 carries the pending question's text, so show it and prompt the user to answer.
-- Closing the socket without an `end` decision does **not** create a history entry. After 2 h idle the interview is lost.
+- Closing the socket without an `end` decision does **not** create a history entry. After 48 h idle the interview is lost.
 - After an interview has ended (code 1000), connecting again with the same `questionSetId` **starts a brand-new interview** from the greeting.
 
 ### What the WebSocket does *not* send
@@ -580,7 +580,7 @@ With `N` prepared questions, the server allows at most `1 + 3N` exchanges: an op
 10. **Server-side 500s**: question generation giving up (500), `FileStorageException` (500), LLM quota exhausted (503), Kafka publish failure (503). All read from code.
 11. **The 401 caused by a service rejecting a forwarded token** on `/compatibility/analyze` and `/questions/generate`. From code only.
 12. ~~The final state of `feedback` when generation fails on every retry~~. Now settled: it stays `null` permanently (§8), from the code and a live run recorded in `voice-orchestrator/ARCHITECTURE.md`.
-13. **The `ABANDONED` session status**: it exists in the enum but nothing writes it; whether a future change will is unknown.
+13. **The `ABANDONED` session status**: it exists in the enum but nothing writes it (an abandoned interview just expires from Redis after 48 hours, with no history row); whether a future change will is unknown.
 14. **Maximum lengths** for `rawText`, `role` and `company`. None are enforced by validation annotations; the database column limits were not checked.
 15. **List ordering** for `GET /jd`, `/resumes`, `/questions` and `/sessions`. There is no `ORDER BY` in the controllers or services, so the order is unspecified.
 16. **Analysis timing.** It depends on the machine and on where Ollama runs. The 2 min 36 s figure is from one run with host Ollama.

@@ -15,7 +15,7 @@ question list fetched once from question-service at connect time — synthesizes
 speech (local Piper), and streams the resulting audio back — sentence by sentence, so playback can
 start before the whole response has finished synthesizing. Session/conversation state (the running
 transcript, plus the question list and progress through it) lives in Redis for the life of the
-connection plus a 2-hour TTL.
+connection plus a 48-hour TTL.
 
 **This is not a proxy to OpenAI's realtime voice API.** Despite the pom comment and the
 `spring-ai-starter-model-openai` dependency name, the "OpenAI-compatible client" here is pointed
@@ -516,9 +516,9 @@ app's own auto-configured `ObjectMapper`) for values.
 - Key format: `"voice:session:" + sessionId`, where `sessionId` is now `ownerEmail + "::" +
   questionSetId` (see "Session identity" above) — no longer a client-supplied or randomly
   generated UUID.
-- `TTL = Duration.ofHours(2)`, **refreshed on every save** (a sliding TTL, not fixed-from-creation)
-  — comment: *"Bounds how long an abandoned session lingers in Redis; refreshed on every save so
-  an active interview never expires mid-conversation."*
+- `TTL = Duration.ofHours(48)`, **refreshed on every save** (a sliding TTL, not fixed-from-creation)
+  — comment: *"How long an abandoned session stays resumable in Redis; refreshed on every save, so an
+  active interview never expires mid-conversation."*
 - `loadOrCreate(sessionId, ownerEmail, questions)` — `GET`, and if empty, creates and saves a
   fresh `InterviewSessionState.newSession(...)` seeded with the question list fetched from
   question-service for this connection. If a session already exists, the passed-in `questions` are
@@ -526,7 +526,7 @@ app's own auto-configured `ObjectMapper`) for values.
   even if question-service's own data changes later.
 
 Redis here **is** the store of the interview transcript for the life of the connection (and up to
-2 hours after) — not a cache in front of some other database. `InterviewSessionState.history` is
+48 hours after) — not a cache in front of some other database. `InterviewSessionState.history` is
 a `List<TurnRecord>`; `TurnRecord{transcript, action, responseText}` is one full turn: what the
 candidate said, what the interviewer decided to do, and what it said back.
 `InterviewSessionState.questions` is the prepared question list (fetched once, at creation, from
@@ -568,8 +568,8 @@ Both services declare the topic (1 partition, 1 replica) because the broker has 
 `spring.kafka.admin.operation-timeout: 5s` stops that declaration from delaying startup by 30s when
 Kafka is down.
 
-**Not published**: abandoned interviews (never reach `"end"`) — they expire from Redis without a
-history record, so session-history-service's `ABANDONED` status is never produced yet.
+**Not published**: abandoned interviews (never reach `"end"`) — they expire from Redis 48 hours after the
+last save without a history record, so session-history-service's `ABANDONED` status is never produced yet.
 
 **Feedback can be lost when Groq is down for more than about a minute** (seen 2026-11-29 with the
 daily quota exhausted): session-history-service stores the session and transcript, then retries
