@@ -47,6 +47,10 @@ final class TurnTimer {
         return line("ok") + " action=" + action;
     }
 
+    String noSpeechLine() {
+        return line("no_speech");
+    }
+
     String failureLine(Throwable error) {
         return line("error") + " failedStage=" + failedStage() + " error=" + error.getClass().getSimpleName();
     }

@@ -20,7 +20,8 @@ import java.util.Map;
  *       question.</li>
  *   <li>{@code state}: {@code thinking} as soon as an utterance is complete (the reply is ~4-6s
  *       away); {@code listening} once a reply has been fully sent and the turn saved, which also marks
- *       the end of the reply audio.</li>
+ *       the end of the reply audio. It also follows {@code thinking} on its own when the utterance
+ *       held no speech.</li>
  *   <li>{@code turn}: after the decision, before the reply audio: what was heard, the reply text and
  *       the progress the turn moves to. It is not committed until {@code state: listening} follows;
  *       if an {@code error} frame comes instead, the turn was discarded and progress is unchanged.</li>

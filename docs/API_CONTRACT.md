@@ -454,7 +454,7 @@ buffer and TTS streamer with stubbed whisper, Groq and Piper. The audio and the 
 |---|---|---|
 | `session` | Once, right after connect | `sessionId` |
 | `progress` | Right after `session`, on every connect including a resume | `exchange`, `questionIndex`, `questionCount`, `followUps`, `lastReply` |
-| `state` | `"thinking"` as soon as an utterance is complete; `"listening"` once a reply has been fully sent and saved | `state` |
+| `state` | `"thinking"` as soon as an utterance is complete; `"listening"` once a reply has been fully sent and saved, or right after `"thinking"` if the utterance held no speech | `state` |
 | `turn` | After the decision, **before** the reply audio | `exchange`, `heard`, `action`, `reply`, `questionIndex`, `questionCount`, `followUps` |
 | `error` | The turn failed | `message` |
 
@@ -493,6 +493,8 @@ The value contains the user's email, so do not log it or send it to analytics. T
 <binary WAV> … <binary WAV>                   one per sentence of `reply`
 {"type":"state","state":"listening"}         reply done, turn saved
 ```
+
+**No speech** 🧪: if speech-to-text returns nothing, or only tags such as `[BLANK_AUDIO]`, `[NOISE]` or `(music)`, the server sends `thinking` and then `listening`, with no `turn`, audio or `error`. Nothing is saved and `exchange` does not change. Just go back to listening.
 A `turn` frame is **not committed until `listening` follows it**. If an `error` frame comes instead (speech synthesis or the save failed after the decision), the turn was discarded: revert to the progress before it. A failure before the decision is just `thinking` then `error`.
 
 **5. Turn failure** ✅ (confirmed in the gateway logs from a concurrent run; message text from the code)

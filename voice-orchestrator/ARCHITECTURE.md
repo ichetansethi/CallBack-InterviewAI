@@ -132,6 +132,10 @@ future improvement, not a bug.
     and the progress the turn moves to) after the decision and before the audio; `state: listening`
     once the audio is sent and the turn saved, which is also the end-of-reply marker. An ending turn
     closes with 1000 instead of `listening`;
+  - no speech (Whisper returns a blank transcript, or only bracketed/parenthesized tags such as
+    `[BLANK_AUDIO]` or `(music)`): `state: thinking` then `state: listening`, nothing else. No Groq
+    call, nothing saved, turn count unchanged; logged as `voice_turn ... outcome=no_speech`. A tag
+    next to real words is still speech;
   - on failure: `{"type":"error","message":"Sorry, something went wrong — could you repeat that?"}`.
     A `turn` frame followed by `error` was not committed.
   `heard` and `reply` are sent only to the candidate's own socket and are never logged.
@@ -805,7 +809,7 @@ reply text:
   exception message is left out because it can carry provider response text. Each retry attempt is
   its own line. Feature labels here: `turn-decision`; elsewhere `extract-requirements`,
   `judge-requirement`, `score-compatibility`, `generate-questions`, `generate-feedback`.
-- `voice_turn questionSet=<uuid> exchange=<n> outcome=ok|error sttMs= decisionMs= firstAudioMs=
+- `voice_turn questionSet=<uuid> exchange=<n> outcome=ok|error|no_speech sttMs= decisionMs= firstAudioMs=
   audioDoneMs= savedMs= totalMs= sentences= audioBytes= action=` (or `failedStage= error=`), one per
   spoken turn, logged by `VoiceWebSocketHandler` via `TurnTimer`. Each mark is cumulative ms since the
   utterance was flushed; an unreached stage is -1. The session id is deliberately not logged: it

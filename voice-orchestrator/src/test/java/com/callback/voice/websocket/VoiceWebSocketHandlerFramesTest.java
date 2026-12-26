@@ -45,7 +45,10 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -177,6 +180,34 @@ class VoiceWebSocketHandlerFramesTest {
     }
 
     // --- harness ---
+
+    @Test
+    void aTagOnlyOrBlankTranscriptIsIgnoredAndTheRoomGoesBackToListening() {
+        startFresh();
+        for (String transcript : List.of("", "  \n", "[SOUND]", " [BLANK_AUDIO]\n", "[Music] [NOISE]", "(music)", "(SILENCE)")) {
+            when(whisper.transcribe(any())).thenReturn(Mono.just(transcript));
+
+            List<Frame> frames = run(utterance());
+
+            assertThat(frames).as(transcript).extracting(Frame::kind)
+                    .containsExactly("session", "progress", "thinking", "listening");
+        }
+        verifyNoInteractions(decisions);
+        assertThat(saves).hasValue(0);
+    }
+
+    @Test
+    void wordsNextToATagAreStillATurn() {
+        startFresh();
+        when(whisper.transcribe(any())).thenReturn(Mono.just("uh [SOUND] I used Kafka"));
+        when(decisions.decideNextTurn(anyString(), any()))
+                .thenReturn(Mono.just(new TurnDecision("advance", "Question one?")));
+
+        run(utterance());
+
+        verify(decisions).decideNextTurn(eq("uh [SOUND] I used Kafka"), any());
+        assertThat(saves).hasValue(1);
+    }
 
     private void startFresh() {
         when(repository.loadOrCreate(anyString(), anyString(), any())).thenAnswer(inv ->
