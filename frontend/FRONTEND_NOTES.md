@@ -46,6 +46,13 @@ Next.js (App Router, TypeScript, `src/` dir) + Tailwind + TanStack Query. Runs l
 - shadcn variables are mapped to the palette in `globals.css`; class `stage` switches them for dark surfaces. Portals (dialog, toast) render outside it.
 - No screen uses the new components yet; `components/ui.tsx` is unchanged.
 
+## Effects (`src/components/effects/`)
+**Original implementations**, written from scratch with `motion`. No Aceternity code was copied or paraphrased (its free components have no clear licence, so none were added). All three are still under `prefers-reduced-motion`.
+- `Spotlight`: soft drifting light on sign-in; static when motion is reduced.
+- `Caption`: coach words fade in within 1.4 s; the full text is in an `aria-live` region at once; instant when motion is reduced.
+- `Waiting`: compatibility loading state with elapsed time and "about two minutes"; static dots when motion is reduced.
+The interview stage keeps only its existing spotlight.
+
 ## Still open
 - One real spoken interview, with headphones and without (echo, turn detection, playback, ending).
 - Set `USE_FIXTURES = false` once the Groq quota resets and check analyze/poll and question generation live.

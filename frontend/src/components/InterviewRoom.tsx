@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { useCallback, useRef } from 'react';
 import { useInterview } from '@/lib/useInterview';
+import { Caption } from './effects/Caption';
 
 /** After this many failed turns in a row, stop asking the person to repeat themselves. */
 const MANY_ERRORS = 3;
@@ -67,7 +68,7 @@ function Room({ id }: { id: string }) {
 
         <div className="flex flex-1 flex-col justify-center gap-6 py-10">
           <p role="status" className="font-mono text-sm uppercase tracking-widest text-brass">{status}</p>
-          {reply && <p aria-live="polite" className="font-serif text-2xl leading-relaxed">{reply}</p>}
+          <Caption text={reply} className="font-serif text-2xl leading-relaxed" />
           {heard && <p className="text-paper/70">We heard: {heard}</p>}
           {phase === 'idle' && !problem && (
             <p className="text-paper/70">

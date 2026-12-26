@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { analyses, type Analysis } from '@/lib/api';
 import { useAnalysisHistory } from '@/lib/analysisHistory';
 import { ExampleDataBanner, startFailure, useDocumentNames, useStartAnalysis } from './analysisShared';
+import { Waiting } from './effects/Waiting';
 import { Button, Notice, QueryState } from './ui';
 
 const POLL_MS = 4000;
@@ -65,12 +66,10 @@ function AnalysisDetail({ id }: { id: string }) {
                 <p className="mb-6 text-chalk">{names(started.jdId, started.resumeId)}</p>
 
                 {!finished(analysis) && !tooLong && (
-                  <div role="status" className="border-l-2 border-brass py-1 pl-3">
-                    <p className="font-semibold">In progress. This takes about two minutes.</p>
-                    <p className="text-chalk">
-                      {analysis.status === 'PENDING' ? 'Waiting its turn.' : 'Reading your resume against the job.'} You can leave this page and come back.
-                    </p>
-                  </div>
+                  <Waiting
+                    since={analysis.createdAt}
+                    detail={analysis.status === 'PENDING' ? 'Waiting its turn.' : 'Reading your resume against the job.'}
+                  />
                 )}
 
                 {tooLong && (
