@@ -1,5 +1,6 @@
 package com.callback.jd;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.security.jwt.JwtValidator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Tag("integration")
 class JobDescriptionApiTest {
 
     private static final String JD_JSON = """

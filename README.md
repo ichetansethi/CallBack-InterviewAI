@@ -1,5 +1,7 @@
 # CallBack
 
+[![CI](https://github.com/ichetansethi/CallBack-InterviewAI/actions/workflows/ci.yml/badge.svg)](https://github.com/ichetansethi/CallBack-InterviewAI/actions/workflows/ci.yml)
+
 Mock-interview practice as a set of Spring Boot services. Upload a job description and a resume,
 get a compatibility analysis and a tailored question set, then take a spoken interview over a
 WebSocket. The interviewer model runs on Groq, and the embeddings, speech-to-text and text-to-speech

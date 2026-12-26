@@ -1,5 +1,6 @@
 package com.callback.gateway;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.security.jwt.JwtValidator;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -55,6 +56,7 @@ import static org.mockito.Mockito.when;
 // Bound to all interfaces instead, a process already on 127.0.0.1:<port> could take the requests
 // (one run saw every request 404 without reaching the gateway's routes).
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "server.address=127.0.0.1")
+@Tag("integration")
 class GatewayRateLimitTest {
 
     private static final int BURST = 10;

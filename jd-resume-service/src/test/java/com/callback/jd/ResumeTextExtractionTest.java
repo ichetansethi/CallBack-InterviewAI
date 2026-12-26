@@ -1,5 +1,6 @@
 package com.callback.jd;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.jd.controller.ResumeController;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
+@Tag("integration")
 class ResumeTextExtractionTest {
 
     // Uploads go here instead of ./data/resumes, so test runs leave nothing behind.

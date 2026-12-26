@@ -1,5 +1,6 @@
 package com.callback.session.controller;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.session.model.FeedbackSummary;
 import com.callback.session.model.InterviewSession;
 import com.callback.session.model.QuestionFeedback;
@@ -43,6 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Tag("integration")
 class SessionHistoryControllerTest {
 
     @Autowired

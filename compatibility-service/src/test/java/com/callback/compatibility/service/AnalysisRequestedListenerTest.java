@@ -1,5 +1,6 @@
 package com.callback.compatibility.service;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.compatibility.DTO.AnalysisRequestedEvent;
 import com.callback.compatibility.model.AnalysisStatus;
 import com.callback.compatibility.model.AnalysisSuggestion;
@@ -55,6 +56,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "compatibility.kafka.listener.auto-startup=true",
         "compatibility.kafka.group-id=compatibility-service-listener-test"})
+@Tag("integration")
 class AnalysisRequestedListenerTest {
 
     private static final String OWNER = "listener-test@example.com";

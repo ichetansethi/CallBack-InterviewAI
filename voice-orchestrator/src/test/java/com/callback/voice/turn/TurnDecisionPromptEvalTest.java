@@ -1,5 +1,6 @@
 package com.callback.voice.turn;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.voice.DTO.InterviewQuestionDto;
 import com.callback.voice.DTO.TurnDecision;
 import com.callback.voice.session.InterviewSessionState;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @EnabledIfEnvironmentVariable(named = "RUN_PROMPT_EVAL", matches = "true")
+@Tag("integration")
 class TurnDecisionPromptEvalTest {
 
     private static final int RUNS = 3;

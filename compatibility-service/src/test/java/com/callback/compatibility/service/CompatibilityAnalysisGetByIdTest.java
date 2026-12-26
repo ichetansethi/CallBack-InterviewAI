@@ -1,5 +1,6 @@
 package com.callback.compatibility.service;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.compatibility.DTO.AnalyzeResponse;
 import com.callback.compatibility.exception.CompatibilityAnalysisNotFoundException;
 import com.callback.compatibility.model.AnalysisStatus;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * transaction would keep the session open and hide exactly this bug.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class CompatibilityAnalysisGetByIdTest {
 
     private static final String OWNER = "getbyid-owner@example.com";

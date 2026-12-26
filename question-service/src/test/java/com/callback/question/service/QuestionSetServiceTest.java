@@ -1,5 +1,6 @@
 package com.callback.question.service;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.question.DTO.CompatibilityAnalysisResponse;
 import com.callback.question.DTO.QuestionGenerateRequest;
 import com.callback.question.DTO.QuestionSetResponse;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.when;
  * passed.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class QuestionSetServiceTest {
 
     @Autowired

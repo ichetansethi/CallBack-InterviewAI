@@ -1,5 +1,6 @@
 package com.callback.session.repository;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.session.model.FeedbackSummary;
 import com.callback.session.model.InterviewSession;
 import com.callback.session.model.QuestionFeedback;
@@ -25,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Tag("integration")
 class FeedbackSummaryRepositoryTest {
 
     @Autowired

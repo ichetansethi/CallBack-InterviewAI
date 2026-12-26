@@ -1,5 +1,6 @@
 package com.callback.auth.controller;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.auth.model.User;
 import com.callback.auth.repository.UserRepository;
 import com.callback.auth.security.RsaPrivateKeyLoader;
@@ -54,6 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Tag("integration")
 class AuthControllerTest {
 
     private static final String PASSWORD = "correct-horse-battery";

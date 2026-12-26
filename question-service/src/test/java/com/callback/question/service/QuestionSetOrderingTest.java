@@ -1,5 +1,6 @@
 package com.callback.question.service;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.question.DTO.GeneratedQuestion;
 import com.callback.question.DTO.InterviewQuestionResponse;
 import com.callback.question.DTO.QuestionBatch;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.when;
  * end of the table), and the read must still return it first — only a real orderIndex can do that.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class QuestionSetOrderingTest {
 
     @Autowired

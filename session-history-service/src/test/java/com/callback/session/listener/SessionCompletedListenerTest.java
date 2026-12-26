@@ -1,5 +1,6 @@
 package com.callback.session.listener;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.session.model.FeedbackSummary;
 import com.callback.session.model.Speaker;
 import com.callback.session.model.TranscriptTurn;
@@ -41,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * blocking the topic.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class SessionCompletedListenerTest {
 
     private static final String RUN = UUID.randomUUID().toString();

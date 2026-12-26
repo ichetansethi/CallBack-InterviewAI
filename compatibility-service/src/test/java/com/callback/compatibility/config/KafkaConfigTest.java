@@ -1,5 +1,6 @@
 package com.callback.compatibility.config;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.compatibility.DTO.AnalysisRequestedEvent;
 import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * creates the topic there.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class KafkaConfigTest {
 
     @Autowired

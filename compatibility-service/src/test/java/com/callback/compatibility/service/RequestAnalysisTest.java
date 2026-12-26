@@ -1,5 +1,6 @@
 package com.callback.compatibility.service;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.compatibility.DTO.AnalysisAcceptedResponse;
 import com.callback.compatibility.DTO.AnalysisRequestedEvent;
 import com.callback.compatibility.client.JdResumeServiceClient;
@@ -48,6 +49,7 @@ import static org.mockito.Mockito.when;
  * event on analysis-requested, but cleanUp deletes the row it points to, so the listener skips it.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class RequestAnalysisTest {
 
     private static final String OWNER = "request-analysis-test@example.com";

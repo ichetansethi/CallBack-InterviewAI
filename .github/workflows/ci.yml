@@ -1,0 +1,39 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # The public key is gitignored and baked into common-security.
+      - run: scripts/generate-keys.sh
+      # Tests tagged "integration" need Postgres, Redis, Kafka, Ollama or Groq. CI has none of them.
+      - run: ./mvnw -B test -DexcludedGroups=integration
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # Generates the route types (e.g. LayoutProps) that tsc needs on a clean checkout.
+      - run: npx next typegen
+      - run: npx tsc --noEmit

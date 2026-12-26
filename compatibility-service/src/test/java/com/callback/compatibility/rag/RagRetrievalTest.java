@@ -1,5 +1,6 @@
 package com.callback.compatibility.rag;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * after itself — otherwise tests would see each other's chunks.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class RagRetrievalTest {
 
     @Autowired

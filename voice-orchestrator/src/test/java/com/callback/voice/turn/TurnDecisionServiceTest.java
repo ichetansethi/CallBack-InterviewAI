@@ -1,5 +1,6 @@
 package com.callback.voice.turn;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.voice.DTO.InterviewQuestionDto;
 import com.callback.voice.DTO.TurnDecision;
 import com.callback.voice.session.InterviewSessionState;
@@ -20,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * assertions don't depend on exact wording.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class TurnDecisionServiceTest {
 
     private static final List<InterviewQuestionDto> QUESTIONS = List.of(

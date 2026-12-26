@@ -1,5 +1,6 @@
 package com.callback.compatibility.service;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.compatibility.scoring.ScoreBreakdown;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * jd-resume-service isn't involved; that HTTP boundary is covered by JdResumeServiceClientTest.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class AnalysisPipelineTest {
 
     @Autowired

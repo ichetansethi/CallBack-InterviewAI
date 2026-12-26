@@ -1,5 +1,6 @@
 package com.callback.compatibility;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -14,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Ollama server (llama3.2:3b for chat, nomic-embed-text for embeddings) — no mocks.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class SpringAiSmokeTest {
 
     @Autowired

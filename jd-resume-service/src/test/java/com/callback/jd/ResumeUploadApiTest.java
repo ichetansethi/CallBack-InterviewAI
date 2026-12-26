@@ -1,5 +1,6 @@
 package com.callback.jd;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.jd.service.FileStorageService;
 import com.callback.security.jwt.JwtValidator;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -38,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Tag("integration")
 class ResumeUploadApiTest {
 
     private static final String PDF = "application/pdf";

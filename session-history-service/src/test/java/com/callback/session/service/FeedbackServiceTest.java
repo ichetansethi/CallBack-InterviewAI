@@ -1,5 +1,6 @@
 package com.callback.session.service;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.session.DTO.GeneratedFeedback;
 import com.callback.session.DTO.QuestionFeedbackItem;
 import com.callback.session.DTO.TranscriptTurnDto;
@@ -32,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * must out-score a weak one on technical depth) rather than pinned to exact scores or wording.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class FeedbackServiceTest {
 
     @Autowired

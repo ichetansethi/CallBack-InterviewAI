@@ -1,5 +1,6 @@
 package com.callback.session.listener;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.session.repository.InterviewSessionRepository;
 import com.callback.session.repository.TranscriptTurnRepository;
 import com.callback.session.service.FeedbackService;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.verify;
  * is the only thing faked — its own behaviour is proven in FeedbackServiceTest.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class SessionCompletedListenerRetryTest {
 
     private static final String RUN = UUID.randomUUID().toString();

@@ -1,5 +1,6 @@
 package com.callback.voice.session;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.voice.DTO.InterviewQuestionDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Each run publishes to its own topic so it can never feed a running session-history-service.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Tag("integration")
 class SessionCompletedPublisherTest {
 
     private static final String TOPIC = "session-completed-vo-it-" + UUID.randomUUID();

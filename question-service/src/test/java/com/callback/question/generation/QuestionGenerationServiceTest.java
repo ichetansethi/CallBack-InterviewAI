@@ -1,5 +1,6 @@
 package com.callback.question.generation;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.ai.groq.GroqRateLimitException;
 import com.callback.question.DTO.GeneratedQuestion;
 import com.callback.question.DTO.QuestionBatch;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
         classes = QuestionGenerationServiceTest.TestConfig.class)
+@Tag("integration")
 class QuestionGenerationServiceTest {
 
     @SpringBootApplication(exclude = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class})

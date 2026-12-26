@@ -1,5 +1,6 @@
 package com.callback.session.listener;
 
+import org.junit.jupiter.api.Tag;
 import com.callback.session.DTO.SessionCompletedEvent;
 import com.callback.session.DTO.TranscriptTurnDto;
 import com.callback.session.model.FeedbackSummary;
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.when;
         "spring.kafka.bootstrap-servers=localhost:1",
         "spring.kafka.admin.auto-create=false",
 })
+@Tag("integration")
 class SessionCompletedSingleFeedbackTest {
 
     private static final int QUESTIONS = 7;
