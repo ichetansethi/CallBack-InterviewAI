@@ -17,11 +17,10 @@ import java.util.Set;
  * responseText come from the same tool call, and turning a follow_up into an advance after the
  * fact would speak a follow-up question while moving the cursor to the next one.
  *
- * <p>With prepared questions, the interview ends when the last one has been discussed (or the
- * candidate asks to stop); follow-ups are capped per question so no question can crowd out the
- * rest. The exchange cap is only a safety net: it equals the most exchanges the other rules allow
- * (opener + per question up to MAX_FOLLOW_UPS follow-ups and one move-on), so it only fires if they
- * failed. Without prepared questions there is nothing else to end on, so the old fixed cap stays.
+ * <p>With prepared questions, the answer to the last one always ends the interview (no follow-up),
+ * as does a request to stop; follow-ups on earlier questions are capped so none can crowd out the
+ * rest. The exchange cap is only a safety net: it is 1 + questions * (MAX_FOLLOW_UPS + 1), above
+ * what the other rules allow, so it only fires if they failed. Without prepared questions there is nothing else to end on, so the old fixed cap stays.
  */
 public final class TurnActionPolicy {
 
@@ -74,10 +73,10 @@ public final class TurnActionPolicy {
         if (state.turnCount() == 0) {
             return Set.of(ADVANCE); // the opener asks question 1
         }
-        boolean canFollowUp = !followUpLimitReached(state);
         if (onLastQuestion(state)) {
-            return canFollowUp ? ordered(FOLLOW_UP, END) : Set.of(END);
+            return Set.of(END);
         }
+        boolean canFollowUp = !followUpLimitReached(state);
         return canFollowUp ? ordered(FOLLOW_UP, ADVANCE, END) : ordered(ADVANCE, END);
     }
 

@@ -55,29 +55,28 @@ class TurnActionPolicyTest {
     }
 
     @Test
-    void theLastQuestionNeverAllowsAdvanceAndForcesEndAtTheCap() {
+    void theLastQuestionAllowsOnlyEnd() {
         InterviewSessionState onLast = afterOpening()
                 .withTurn(new TurnRecord("a1", "advance", "q2"))
                 .withTurn(new TurnRecord("a2", "advance", "q3"));
 
-        assertThat(TurnActionPolicy.allowedActions(onLast)).containsExactly("follow_up", "end");
+        assertThat(TurnActionPolicy.allowedActions(onLast)).containsExactly("end");
         assertThat(TurnActionPolicy.allowedActions(withFollowUps(onLast, 2))).containsExactly("end");
     }
 
     @Test
-    void safetyCapIsTheMostExchangesTheOtherRulesAllowAndForcesEnd() {
+    void safetyCapIsOnePlusThreePerQuestionAndForcesEnd() {
         assertThat(TurnActionPolicy.safetyCapExchanges(afterOpening())).isEqualTo(1 + 3 * 3);
 
-        // Worst case the other guards permit: every question gets 2 follow-ups before moving on.
+        // Every question with 2 follow-ups, including the last: more than the rules now permit.
         InterviewSessionState state = withFollowUps(afterOpening(), 2);
         state = withFollowUps(state.withTurn(new TurnRecord("x", "advance", "q2")), 2);
         state = withFollowUps(state.withTurn(new TurnRecord("x", "advance", "q3")), 2);
-        // Opener + 3 × (2 follow-ups + 1 move-on) − the final move-on, which is the exchange being decided.
+        // Opener + 3 × (2 follow-ups + 1 move-on) − the final move-on.
         assertThat(TurnActionPolicy.currentExchange(state)).isEqualTo(10);
         assertThat(TurnActionPolicy.followUpLimitReached(state)).isTrue();
         assertThat(TurnActionPolicy.allowedActions(state)).containsExactly("end");
-        // The cap lands exactly on that final exchange — it never cuts short an interview the other
-        // guards would have let finish.
+        // The cap formula is 1 + questions × 3.
         assertThat(TurnActionPolicy.safetyCapExchanges(state)).isEqualTo(TurnActionPolicy.currentExchange(state));
 
         // If the guards were bypassed (e.g. history from before they existed), the cap still stops it.
@@ -118,23 +117,11 @@ class TurnActionPolicyTest {
     }
 
     @Test
-    void theLastQuestionAllowsFollowUpOrEndBelowTheCap() {
-        InterviewSessionState onLast = afterOpening()
-                .withTurn(new TurnRecord("a1", "advance", "q2"))
-                .withTurn(new TurnRecord("a2", "advance", "q3"));
-
-        assertThat(TurnActionPolicy.allowedActions(onLast)).containsExactly("follow_up", "end");
-        assertThat(TurnActionPolicy.allowedActions(withFollowUps(onLast, 1))).containsExactly("follow_up", "end");
-    }
-
-    @Test
     void theSafetyCapExchangeAllowsOnlyEnd() {
-        InterviewSessionState state = afterOpening();
-        while (TurnActionPolicy.currentExchange(state) < TurnActionPolicy.safetyCapExchanges(state) - 1) {
-            state = state.withTurn(new TurnRecord("x", "advance", "q"));
-        }
+        // Stays on question 1 (guards bypassed), so only the cap can be what forces end.
+        InterviewSessionState state = withFollowUps(afterOpening(), 7);
         assertThat(TurnActionPolicy.allowedActions(state)).hasSizeGreaterThan(1);
-        state = state.withTurn(new TurnRecord("x", "advance", "q"));
+        state = withFollowUps(state, 1);
 
         assertThat(TurnActionPolicy.currentExchange(state)).isEqualTo(TurnActionPolicy.safetyCapExchanges(state));
         assertThat(TurnActionPolicy.allowedActions(state)).containsExactly("end");

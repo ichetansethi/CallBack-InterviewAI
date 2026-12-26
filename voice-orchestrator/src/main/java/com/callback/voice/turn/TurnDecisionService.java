@@ -100,13 +100,10 @@ public class TurnDecisionService {
                                   question needs (generic, skips part of it, or leaves a claim
                                   unexplained). Name the missing piece. Never repeat the original
                                   question or an earlier follow-up. Most questions need zero or one.
-                                - end: the candidate asks to stop, or this is the last question and
-                                  the answer meets the advance bar above. On the last question, end
-                                  takes the place of advance: apply the same test, and if the answer
-                                  passes it, choose end — not follow_up. Also choose end when the
-                                  candidate says they have nothing more to add. Give a brief closing
-                                  remark. Do not use end before the last question unless the
-                                  candidate explicitly asks to stop.
+                                - end: the candidate asks to stop or says they have nothing more to
+                                  add, or the last question has been answered. Give a brief closing
+                                  remark that asks nothing further. Do not use end before the last
+                                  question unless the candidate explicitly asks to stop.
 
                                 Reply with the JSON object only: action, and responseText (the exact
                                 words the interviewer says next).
@@ -267,9 +264,8 @@ public class TurnDecisionService {
                 .formatted(state.followUpCountForCurrentQuestion(), TurnActionPolicy.MAX_FOLLOW_UPS_PER_QUESTION);
 
         String nextLine = isLastQuestion
-                ? "This is the LAST prepared question — there is nothing to advance to. If the answer would "
-                        + "have earned advance on any other question, choose end with a closing remark; "
-                        + "follow_up only if it is missing something the question needs."
+                ? "This is the LAST prepared question, and the candidate's latest answer closes the interview: "
+                        + "choose end with a closing remark, however complete the answer is."
                 : "If you advance, ask the next prepared question [%s]: %s"
                         .formatted(questions.get(index + 1).category(), questions.get(index + 1).questionText());
 

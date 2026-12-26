@@ -439,17 +439,16 @@ not rewriting, is deliberate — `responseText` was written for the action the m
 | Opening exchange | `advance` (asks Q1) |
 | Mid-question, < 2 follow-ups | `follow_up`, `advance`, `end` |
 | Mid-question, 2 follow-ups (`MAX_FOLLOW_UPS_PER_QUESTION`) | `advance`, `end` |
-| Last question, < 2 follow-ups | `follow_up`, `end` — never `advance` |
-| Last question, 2 follow-ups | `end` |
+| Last question | `end` — no `follow_up`, never `advance` |
 | Exchange ≥ safety cap | `end` |
 
 - `followUpCountForCurrentQuestion` lives in `InterviewSessionState` (Redis) next to
   `currentQuestionIndex`; `withTurn` resets it whenever the cursor moves (and on the opener).
-- The safety cap is `1 + questions × (2 + 1)` — 22 for 7 questions — the most exchanges the other
-  rules permit, so it lands on the final exchange of a worst-case interview and never cuts short one
-  the other guards would let finish. It only fires if they were bypassed.
-- The model is told to end once the last question has been discussed, or earlier only if the
-  candidate asks to stop. The "never end before exchange 6 / by exchange 8" rules are gone for
+- The ending is deterministic: the exchange that answers the last question can only be `end`, so
+  the last question gets no follow-up, however thin the answer.
+- The safety cap is `1 + questions × (2 + 1)` — 22 for 7 questions. The other rules now allow at
+  most `3 × questions − 1` exchanges (20 for 7), so it only fires if they were bypassed.
+- The model ends on the last answer, or earlier only if the candidate asks to stop. The "never end before exchange 6 / by exchange 8" rules are gone for
   question-backed sessions; sessions with **no** prepared questions keep judgment-based ending with
   a fixed cap of 8 (`NO_QUESTIONS_MAX_EXCHANGES`), since they have nothing else to end on.
 - The old "last question → end instead" rule was prompt-only plus the index clamp (an `"advance"`
@@ -749,7 +748,7 @@ Whisper/Piper/Groq and no reactive WebSocket integration test of `VoiceWebSocket
 | `SessionCompletedPublisherBrokerDownTest` | Broker unreachable → publish fails in ~5s (bounded `max.block.ms`) and the transcript stays in Redis |
 | `TurnDecisionPromptTest` | Opening prompt says nothing has been asked and offers only Q1; later prompts show the already-asked question and the next one; LAST flag appears only once the last question has been asked |
 | `TurnDecisionServiceTest` | **Real Groq**: opener asks Q1 and leaves the cursor on it; a complete answer advances to Q2 instead of re-asking Q1; answering the last question ends the interview; at the follow-up cap a vague answer advances (count resets) instead of probing again; the last question at its cap ends |
-| `TurnActionPolicyTest` | Every row of the allowed-actions table; cap resets on the next question; safety cap equals the worst-case final exchange and still stops a guard-bypassing history; no-questions sessions keep the fixed cap of 8 |
+| `TurnActionPolicyTest` | Every row of the allowed-actions table; cap resets on the next question; safety cap is `1 + 3N` and still stops a guard-bypassing history; no-questions sessions keep the fixed cap of 8 |
 | `TurnDecisionGuardTest` | Stub Groq scripted to break the rules: a 4th follow-up and an `advance` on the last question are rejected and the compliant retry accepted; a never-complying model can't get a disallowed action through; action normalised to lower case |
 | `TurnDecisionRateLimitTest` | Stub Groq through the real Spring AI client: short Retry-After waited out then succeeds; Retry-After beyond the budget fails in <1s; repeated 429s without Retry-After give up inside the budget |
 
@@ -835,16 +834,9 @@ latency figures in the README and in the 2026-11-29 rows of the Testing table.
    the current code path is the non-streaming `speak()`/`SentenceSplitter` combination.
 5. **Only `"end"` hands a session to session-history-service** — see "Hand-off to
    session-history-service". The old `SessionHistoryPersister` placeholder is gone.
-6. **The interview end condition now has two independent paths, one prompt-driven and one
-   code-enforced.** The model can choose `"end"` on its own judgment, guided by an explicit
-   exchange number in the prompt (`MIN_EXCHANGES_BEFORE_END = 6`, `TARGET_MAX_EXCHANGES = 8` in
-   `TurnDecisionService`) — that part is still prompt-level guidance the model could disregard.
-   Separately, `InterviewSessionState.withTurn` clamps `currentQuestionIndex` at the last question
-   regardless of what the model says, which is a hard, deterministic guarantee for "ran out of
-   prepared questions" specifically. **Both paths re-verified live** since the question-service
-   integration landed — see "Testing" above: the exchange-count path fired unprompted mid-list, and
-   the question-list-exhaustion path correctly produced `"end"` once positioned on the last
-   question.
+6. **The interview end condition is code-enforced for question-backed sessions** — see "Current
+   ending model". The answer to the last question always ends the interview. Sessions with no
+   prepared questions still end on the model's judgment, with a fixed cap of 8.
 7. **Session identity changed from a client-supplied id to `ownerEmail + "::" + questionSetId`.**
    There is no more `sessionId` query param — a WS connection now requires `questionSetId`
    instead, and question-service must be reachable during every handshake (see "Question-service

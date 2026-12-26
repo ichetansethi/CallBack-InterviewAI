@@ -551,7 +551,7 @@ A browser cannot read that 429: it fires `onerror`, then `onclose` with **1006**
 
 ### Interview length
 
-With `N` prepared questions, the server allows at most `1 + 3N` exchanges: an opener, then up to 2 follow-ups plus one move-on per question. It then forces `end`. The model may also end early when the candidate asks to stop, as in the live run.
+With `N` prepared questions, each question before the last gets up to 2 follow-ups. The last gets none: the answer to it always ends the interview (`end`), so there are at most `3N − 1` exchanges including the opener. A safety cap of `1 + 3N` exchanges also forces `end`. The model may end early when the candidate asks to stop, as in the live run.
 
 ---
 

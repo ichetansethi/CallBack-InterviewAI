@@ -7,6 +7,12 @@
 Interviews that are abandoned (disconnect, never resumed) just expire from Redis 48 hours after the last
 save, with no history record. See ARCHITECTURE.md → "Hand-off to session-history-service".
 
+## Ending and follow-ups
+
+`TurnActionPolicy` decides which actions a turn may take. A question gets at most 2 follow-ups,
+except the last one, which gets none: the answer to it can only be `end`. The safety cap stays
+`1 + questions * 3`. See ARCHITECTURE.md → "Current ending model".
+
 ## Local Piper
 
 `PiperClient` targets the official piper-tts server, not a custom wrapper:

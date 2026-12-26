@@ -50,8 +50,8 @@ class TurnDecisionPromptTest {
         assertThat(TurnDecisionService.buildTurnPrompt("a2", onSecond)).doesNotContain("LAST prepared question")
                 .contains("ask the next prepared question [closing]: Any questions for us?");
         assertThat(TurnDecisionService.buildTurnPrompt("a3", onLast)).contains("(3 of 3)")
-                .contains("This is the LAST prepared question — there is nothing to advance to")
-                .contains("ALLOWED ACTIONS THIS TURN: follow_up, end");
+                .contains("This is the LAST prepared question, and the candidate's latest answer closes the interview")
+                .contains("ALLOWED ACTIONS THIS TURN: end\n");
     }
 
     @Test
