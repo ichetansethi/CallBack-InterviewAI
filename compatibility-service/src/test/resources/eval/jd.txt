@@ -1,0 +1,27 @@
+Role: Senior Backend Engineer
+Company: Northwind Payments
+
+About the role
+We are building a payments platform used by thousands of merchants. You will design, build and run backend services that process payments reliably at scale.
+
+Responsibilities
+- Design and develop microservices in Java using Spring Boot.
+- Build event-driven workflows with Apache Kafka.
+- Design and document REST APIs with secure authentication.
+- Optimise PostgreSQL queries and schemas for high-volume workloads.
+- Use Redis for caching and rate limiting.
+- Containerise services with Docker and deploy them to Kubernetes.
+- Maintain CI/CD pipelines and write automated tests.
+- Mentor junior engineers and take part in code reviews.
+
+Requirements
+- 5+ years of backend experience with Java (Java 17 or newer preferred).
+- Strong experience with Spring Boot and microservice architecture.
+- Hands-on experience with Kafka or a similar message broker.
+- Solid PostgreSQL skills, including query tuning.
+- Experience with Redis, Docker and CI/CD.
+- Good understanding of REST API design.
+
+Nice to have
+- Kubernetes experience.
+- Experience with payment or fintech systems.
