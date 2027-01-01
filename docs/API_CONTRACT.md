@@ -272,7 +272,7 @@ Codes: same as `GET /resumes/{id}`. There is **no endpoint to download the origi
 
 ### `GET /compatibility/{id}` (auth)
 
-Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN_PROGRESS` → `COMPLETED` | `FAILED`. Scores, `suggestions`, `overallScore` and `verdict` are **`null` until `COMPLETED`**. `suggestions: []` means there is nothing to list (see below), while `null` means "not scored". `failureReason` is set only when `FAILED`.
+Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN_PROGRESS` → `COMPLETED` | `FAILED`. Scores, `suggestions`, `overallScore` and `verdict` are **`null` until `COMPLETED`**. `suggestions: []` means "no gaps found", while `null` means "not scored". `failureReason` is set only when `FAILED`.
 
 **Timing observed:** 2 min 36 s from 202 to `COMPLETED`, with embeddings on local Ollama. Poll every 3–5 s with a long overall timeout (several minutes). Also keep the rate limit in mind.
 
@@ -295,7 +295,7 @@ Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN
  "createdAt":"2026-11-29T15:12:24.553689Z","completedAt":"2026-11-29T15:15:00.960214Z",
  "overallScore":78,"verdict":"STRONG"}
 ```
-Scores are integers (0–100 in every sample seen). The live response had 5 suggestions; this sample shows 2, with illustrative text. A suggestion only reframes what the resume shows or says it is not shown. The server drops suggestions that claim years or unmentioned technology as the candidate's own, together with their gap, so `suggestions: []` can also mean all were dropped.
+Scores are integers (0–100 in every sample seen). The live response had 5 suggestions; this sample shows 2, with illustrative text. A suggestion only reframes what the resume shows or says it is not shown. The server replaces a suggestion that claims years or unmentioned technology as the candidate's own with the plain "not shown in your resume" text; the gap stays listed.
 
 **`overallScore` and `verdict`** are computed by the server each time the analysis is read. They are not stored.
 

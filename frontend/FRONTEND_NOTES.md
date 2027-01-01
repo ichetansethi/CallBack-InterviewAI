@@ -60,6 +60,6 @@ Blue, green and red are for verdicts only: `match-strong` #1F9D55, `match-averag
 The compatibility result shows the server's `verdict` and `overallScore` (never computed here), always with a label and icon. `/compatibility/example-average` and `example-low` show those layouts with example data.
 
 ## Still open
-- One real spoken interview, with headphones and without (echo, turn detection, playback, ending).
-- Set `USE_FIXTURES = false` once the Groq quota resets and check analyze/poll and question generation live.
+- One interview with a real voice on speakers, without headphones, to check acoustic echo. On 2027-01-01 a full interview ran in Chrome with synthetic speech fed into the mic: turns, feedback and ending (close 1000) passed, and the mic sent silence while the coach spoke.
+- The AVERAGE rewrite checklist has not been seen live (the average-match test resume scored LOW on 2027-01-01). `USE_FIXTURES` is off; analyze/poll and question generation passed live that day.
 - Browsers other than Chrome are untested.

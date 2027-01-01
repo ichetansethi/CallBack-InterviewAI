@@ -62,13 +62,14 @@ class SuggestionGuardTest {
     }
 
     @Test
-    void filterRemovesOnlyTheRejectedOnesAndKeepsOrder() {
+    void filterReplacesOnlyTheRejectedTextSoEveryGapStaysInOrder() {
         TweakSuggestion first = new TweakSuggestion("Kafka", "Not shown in your resume.");
         TweakSuggestion invented = new TweakSuggestion("Redis", "Used Redis to cache reads.");
         TweakSuggestion last = new TweakSuggestion("REST", "Name your REST APIs.");
 
         assertThat(SuggestionGuard.filter(List.of(first, invented, last), RESUME, UUID.randomUUID()))
-                .containsExactly(first, last);
+                .containsExactly(first, new TweakSuggestion("Redis",
+                        "Not shown in your resume: Redis. Add it only if it is true, or build that experience first."), last);
         assertThat(SuggestionGuard.filter(List.of(), RESUME, UUID.randomUUID())).isEmpty();
     }
 }

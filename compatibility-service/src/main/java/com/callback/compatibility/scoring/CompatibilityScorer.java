@@ -123,9 +123,14 @@ public class CompatibilityScorer {
                 .filter(v -> !v.supported() && !v.suggestion().isBlank())
                 .map(Judgment::suggestion)
                 .findFirst()
-                .orElse("Not shown in your resume: " + re.requirement()
-                        + ". Add it only if it is true, or build that experience first.");
+                .orElse(notShown(re.requirement()));
         return new Judgment(false, suggestion);
+    }
+
+    /** The honest default, when the model gave no usable suggestion. */
+    static String notShown(String requirement) {
+        return "Not shown in your resume: " + requirement
+                + ". Add it only if it is true, or build that experience first.";
     }
 
     private Judgment judgeRequirementOnce(RequirementEvidence re) {

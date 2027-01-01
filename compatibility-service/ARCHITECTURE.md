@@ -113,7 +113,7 @@ CompatibilityAnalysisService.analyze(jdId, resumeId, ownerEmail, authorizationHe
       │      collectScores(): one more model call → ScoreBreakdown{skillsOverlap, experienceMatch,
       │                                                              keywordCoverage, semanticSimilarity}
       │
-      ├─▶ SuggestionGuard.filter(suggestions, resumeText)   — drops invented claims, no model call
+      ├─▶ SuggestionGuard.filter(suggestions, resumeText)   — replaces invented claims, no model call
       │
       ├─▶ new CompatibilityAnalysis(ownerEmail, jdId, resumeId, 4 scores) + one AnalysisSuggestion
       │       per requirement judged unsupported
@@ -242,8 +242,8 @@ against a rate-limited free-tier API.
   experience" with a number the resume does not state), or (b) is written as the candidate's own work
   (first person, or a sample bullet opening with a past-tense verb) and names a technology the resume
   does not mention. Each drop is logged with the resume id, position and reason, never the text.
-  Limits: technologies come from a fixed list, and a dropped suggestion takes its gap off the list,
-  so `suggestions: []` can also mean every suggestion was dropped.
+  The gap stays listed, with the plain "not shown in your resume" text instead.
+  Limit: technologies come from a fixed list.
 - **Tool-contract enforcement**: a `Judgment(supported=false, suggestion="")` result is treated as
   a *failed attempt* (throws, triggering a retry) rather than accepted at face value — the
   contract the tool is documented to uphold (a non-blank suggestion whenever a requirement is

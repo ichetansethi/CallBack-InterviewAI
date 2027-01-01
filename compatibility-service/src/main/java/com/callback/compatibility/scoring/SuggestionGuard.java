@@ -13,7 +13,8 @@ import java.util.stream.Stream;
 
 /**
  * Deterministic backstop for the suggestion prompt: drops a suggestion that would have the
- * candidate claim something their resume does not show. No model calls.
+ * candidate claim something their resume does not show, and puts the plain "not shown" text in its
+ * place so the gap stays listed. No model calls.
  *
  * <p>Two rules: a claim of years ("at least N years", "N+ years", or "N years of experience" with a
  * number the resume does not state), and a claim written as the candidate's own work (first person,
@@ -64,12 +65,15 @@ public final class SuggestionGuard {
     public static List<TweakSuggestion> filter(List<TweakSuggestion> suggestions, String resumeText, UUID resumeId) {
         List<TweakSuggestion> kept = new ArrayList<>();
         for (int i = 0; i < suggestions.size(); i++) {
-            Optional<Reason> reason = rejectionReason(suggestions.get(i).suggestion(), resumeText);
+            TweakSuggestion suggestion = suggestions.get(i);
+            Optional<Reason> reason = rejectionReason(suggestion.suggestion(), resumeText);
             if (reason.isPresent()) {
                 // Ids and numbers only: neither the suggestion nor the resume is logged.
                 log.warn("Dropped suggestion {} of {} for resume {}: {}", i + 1, suggestions.size(), resumeId, reason.get());
+                kept.add(new TweakSuggestion(suggestion.jdRequirement(),
+                        CompatibilityScorer.notShown(suggestion.jdRequirement())));
             } else {
-                kept.add(suggestions.get(i));
+                kept.add(suggestion);
             }
         }
         return List.copyOf(kept);
