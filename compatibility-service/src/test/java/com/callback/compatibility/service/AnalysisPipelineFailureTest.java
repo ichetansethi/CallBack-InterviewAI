@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -49,7 +50,7 @@ class AnalysisPipelineFailureTest {
 
     @Test
     void retrievalFailuresAreTaggedAsResumeSearch() {
-        when(extractor.extract("JD")).thenReturn(List.of("Kafka"));
+        when(extractor.extract(eq("JD"), any())).thenReturn(List.of("Kafka"));
         when(rag.retrieveEvidence(any(), anyString(), anyInt())).thenThrow(OLLAMA_DOWN);
 
         assertThatThrownBy(() -> pipeline.run("JD", "Resume", RESUME_ID))
@@ -60,7 +61,7 @@ class AnalysisPipelineFailureTest {
 
     @Test
     void extractionAndScoringFailuresAreTaggedAsAiModel() {
-        when(extractor.extract("JD")).thenThrow(GROQ_401);
+        when(extractor.extract(eq("JD"), any())).thenThrow(GROQ_401);
         assertThatThrownBy(() -> pipeline.run("JD", "Resume", RESUME_ID))
                 .isInstanceOfSatisfying(AnalysisStageException.class,
                         e -> assertThat(e.stage())
@@ -70,8 +71,8 @@ class AnalysisPipelineFailureTest {
 
     @Test
     void scoringFailuresAreTaggedAsAiModel() {
-        when(extractor.extract("JD")).thenReturn(List.of());
-        when(scorer.score(anyString(), any())).thenThrow(GROQ_401);
+        when(extractor.extract(eq("JD"), any())).thenReturn(List.of());
+        when(scorer.score(anyString(), any(), any())).thenThrow(GROQ_401);
 
         assertThatThrownBy(() -> pipeline.run("JD", "Resume", RESUME_ID))
                 .isInstanceOfSatisfying(AnalysisStageException.class,
@@ -82,7 +83,7 @@ class AnalysisPipelineFailureTest {
     @Test
     void aSpentDailyQuotaPassesThroughUntagged() {
         GroqQuotaExhaustedException quota = new GroqQuotaExhaustedException(GROQ_401);
-        when(extractor.extract("JD")).thenThrow(quota);
+        when(extractor.extract(eq("JD"), any())).thenThrow(quota);
 
         assertThatThrownBy(() -> pipeline.run("JD", "Resume", RESUME_ID)).isSameAs(quota);
     }

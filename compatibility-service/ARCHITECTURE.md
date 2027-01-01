@@ -109,7 +109,7 @@ CompatibilityAnalysisService.analyze(jdId, resumeId, ownerEmail, authorizationHe
       │     ⇒ RequirementEvidence(requirement, evidenceChunks)
       │
       ├─▶ CompatibilityScorer.score(jdText, List<RequirementEvidence>)
-      │      per requirement: judgeRequirement() → 3x self-consistency vote (see below)
+      │      judge(): one call for all requirements, strict JSON schema, quotes verified (see below)
       │      collectScores(): one more model call → ScoreBreakdown{skillsOverlap, experienceMatch,
       │                                                              keywordCoverage, semanticSimilarity}
       │
@@ -207,33 +207,44 @@ public RestClient jdResumeServiceRestClient(RestClient.Builder builder,
 ## Reliability mechanisms (`scoring/CompatibilityScorer.java`)
 
 This class embodies most of the reliability work referenced in project history — bounded
-retries, a hard per-call timeout, self-consistency voting, and rate-limit backoff — all aimed at
-one problem: LLM tool-calling is not reliable enough to trust on the first attempt, especially
-against a rate-limited free-tier API.
+retries, a hard per-call timeout, quote verification, and rate-limit backoff — all aimed at two
+problems: model output is not reliable enough to trust unchecked, and the free-tier API allows 10
+requests a minute and 100 a day.
 
-- **`MAX_ATTEMPTS = 4`** — every individual model exchange (each of the 3 per-requirement
-  judgment votes, and the one scoring call) gets its own independent 4-attempt retry budget. This
-  is *not* a total cap across the whole analysis — a JD with 10 requirements can make up to
-  `10 × 3 × 4 = 120` judgment attempts in the worst case, plus 4 for scoring.
+- **Model calls per analysis: 3** (extract requirements, judge them all, score), whatever the number
+  of requirements. That is **4 Groq requests**, because the `submitScores` tool call sends its result
+  back in a second request. Retries add to it. `AnalysisPipeline` logs one summary line per analysis,
+  `modelCalls` and `totalTokens` (`ModelUsage`), failed analyses included.
+- **`MAX_ATTEMPTS = 4`** — each of the three calls has its own 4-attempt budget. The judgment call is
+  retried whole when the response is unparseable, or lacks, repeats or invents a `requirementIndex`;
+  after the last attempt the analysis fails with the usual reasons.
 - **`MODEL_CALL_TIMEOUT = Duration.ofSeconds(30)`**, enforced by `callWithTimeout()`, which delegates to
   common-ai's `ModelCallTimeout` (shared daemon thread pool, threads named `model-call`): it
   cancels the call and throws `IllegalStateException` with a `TimeoutException` cause on timeout. The class javadoc explains this guards against a degenerate tool-call
   repetition loop that a smaller local model could fall into, since Spring AI's own tool-execution
   loop has no built-in round cap. The model has since moved to Groq's `openai/gpt-oss-120b`, but
   the timeout stays as defense-in-depth — a cheap guarantee against a hang regardless of which
-  model is behind the client.
+  model is behind the client. It was not raised for the batched call: the answer is a few thousand
+  tokens at most, which Groq produces in seconds.
 - **`backoffBeforeRetry(failure)`** — sleeps **12000ms** if the failure text contains `"429"` or
   `"rate_limit"` (case-insensitive), else **300ms**. This is specifically tuned for Groq's
   free-tier rate limit (30 requests/minute): a short backoff for a transient/unrelated failure,
   a much longer one so a retry loop doesn't immediately re-hit the same rate-limit window.
-- **`JUDGMENT_VOTES = 3`** — self-consistency voting per requirement. `judgeRequirement()` calls
-  `judgeRequirementOnce()` three independent times and takes a majority vote
-  (`supportedVotes * 2 >= votes.size()`). If all 3 votes exhaust their retries and fail outright,
-  the requirement defaults to `supported = true` with a warning logged — a deliberate fail-open
-  choice so a flaky model run doesn't spuriously flag every requirement as a gap. When the
-  majority says "not supported," the suggestion text comes from the first non-blank unsupported
-  vote, falling back to a generated `"Not shown in your resume: " + requirement + ". Add it only if
-  it is true, or build that experience first."` if none of the votes produced usable text.
+- **One batched judgment.** Batched judgment was **rejected on small local models**, which sometimes
+  flagged a well-evidenced requirement and missed the real gap, so each requirement was judged alone,
+  three times, by majority (about 35 requests an analysis, most of a day's 100). It is **re-adopted
+  with `gpt-oss-120b` because of the request budget**, with the quote check below as the guard.
+  Output is a strict JSON schema (as in voice-orchestrator's `TurnDecisionService`):
+  `{requirementIndex, supported, evidenceQuote, suggestion}` per requirement.
+- **Quote verification.** `supported = true` counts only if `evidenceQuote` appears in that
+  requirement's evidence, ignoring case and whitespace. Otherwise it is a gap, logged by number only.
+  It catches invented or borrowed evidence; it does not catch a real quote that fails to support the
+  requirement, or a wrong "unsupported".
+- **Input budget.** Per requirement the top 2 chunks (retrieval still fetches 3), each at most 300
+  characters and together at most 10,000 across all requirements; requirement text at most 200. A
+  normal job description comes to 2,000-3,000 input tokens (the free tier allows 8,000 a minute); the
+  measured figure is logged. The number of requirements is not capped. The scoring call gets the same
+  trimmed evidence, and the whole job description.
 - **Suggestions may not invent experience.** The judge's system prompt (and the tool parameter's
   description) allow only reframing or emphasising what the evidence shows; anything else is "not
   shown in your resume", to be added only if true, or built. No sample bullets, no years.
@@ -244,17 +255,9 @@ against a rate-limited free-tier API.
   does not mention. Each drop is logged with the resume id, position and reason, never the text.
   The gap stays listed, with the plain "not shown in your resume" text instead.
   Limit: technologies come from a fixed list.
-- **Tool-contract enforcement**: a `Judgment(supported=false, suggestion="")` result is treated as
-  a *failed attempt* (throws, triggering a retry) rather than accepted at face value — the
-  contract the tool is documented to uphold (a non-blank suggestion whenever a requirement is
-  unsupported) is enforced in code, not just trusted from the model's output.
-- **Single-tool-per-exchange design**: `JudgmentRecorder` exposes only `recordJudgment`;
-  `ScoreOnlyRecorder` exposes only `submitScores`. Each is instantiated fresh
-  (`new JudgmentRecorder()` / `new ScoreOnlyRecorder()`) per call and passed to its own isolated
-  `chatClient.prompt()...call()` — never both tools in the same exchange, never multiple judgment
-  calls accumulating in one exchange. The javadoc is explicit about why: *"reliability of a final
-  tool call was observed to degrade sharply the more prior tool calls accumulated in the same
-  exchange."*
+- **A gap always has a suggestion**: a blank one is replaced with the "not shown in your resume" text.
+- **The scores stay a separate tool call**: `ScoreOnlyRecorder` exposes only `submitScores`, a fresh
+  instance per call. They are not merged into the judgment.
 - **No embedding-similarity threshold used as a pass/fail gate.** `retrieveEvidence()` applies no
   `similarityThreshold` — only the indexing-check probe query does, and only to answer "has
   anything been indexed at all." `CompatibilityAnalysisService.analyze()` has an explicit comment
@@ -264,15 +267,8 @@ against a rate-limited free-tier API.
   guards against: a short resume's top-K retrieval always returns *something*, even for
   requirements it doesn't actually cover, so treating "empty evidence" as the gap signal fails —
   the LLM judge, not retrieval, is what has to catch the gap.
-- **Per-requirement, one-at-a-time judgment**, not a single batched "judge this whole list" call —
-  the javadoc notes batched judgment was observed to sometimes flag a well-evidenced requirement
-  as a gap while missing the actual gap elsewhere in the same batch.
-- **Suggestion "deduplication"** is mentioned in project history as one of the reliability fixes,
-  but there is no explicit dedup code (no `distinct()`/set-based check) anywhere in
-  `CompatibilityScorer` or `CompatibilityAnalysisService`. It falls out of the design rather than
-  being enforced separately: `judgeRequirement()` runs exactly once per already-deduplicated
-  extracted requirement, so at most one suggestion can ever exist per requirement. Don't look for
-  a dedicated dedup class — there isn't one, and none is needed given this shape.
+- **No suggestion dedup code**: each requirement number is accepted exactly once, so there is at most
+  one suggestion per requirement.
 
 ### Empirically-driven model swap
 
@@ -483,7 +479,9 @@ test suite is the closest equivalent, and several tests hit real dependencies ra
 | `JdResumeServiceClientTest` | Bearer token forwarded verbatim on both text-fetch paths; upstream 401/404 map to the right local exceptions | `MockRestServiceServer` (no network) |
 | `RagRetrievalTest` | Retrieval discriminates topically (a backend query doesn't surface an unrelated "barista" chunk and vice versa); `indexResumeIfAbsent` is a true no-op on re-index | Real pgvector + real Ollama embeddings |
 | `SuggestionGuardTest` | What is dropped (years, sample bullets and first-person claims of unmentioned technology, including two seen live), what is kept, aliases, order | None |
-| `SuggestionPromptTest` | The judge's system prompt and tool schema carry the honesty rules | Mocked chat client |
+| `CompatibilityScorerBatchTest` | Quote check, retry on missing/duplicate/invented numbers, failure after 4 attempts, one judgment and one scoring call for any number of requirements, schema and honesty rules in the prompt | Fake chat model |
+| `AnalysisPipelineSuggestionTest` | The honesty check runs on the batched judgment's suggestions | Fake chat model |
+| `CompatibilityEvalTest` (opt-in, `RUN_PROMPT_EVAL=true`) | Strong, average and low resumes get STRONG, AVERAGE and LOW; files go in `src/test/resources/eval/` | Real Groq, pgvector, Ollama |
 | `CompatibilityScorerTest` | Well-covered JD produces in-range scores with non-blank suggestions; a genuine gap (e.g. Terraform/Ansible with zero evidence) reliably produces a suggestion naming that requirement; documents the llama3.2:3b → Groq precision improvement (see above) | Real Groq chat calls |
 | `AnalysisRequestedListenerTest` (7 tests) | Real broker + database: a garbage record lands on `analysis-requested.DLT`; a listener whose `startIfRunnable` throws is attempted 3 times, runs no pipeline and leaves one dead letter (it uses `startIfRunnable` because the listener catches pipeline failures itself and marks `FAILED`, so those never reach the error handler) | Real Kafka + Postgres |
 | `CompatibilityAnalysisServiceTest` | Full pipeline (jd-resume-service mocked, RAG + scorer real) surfaces a grounded suggestion for a genuine gap even against a short resume, where naive empty-evidence-as-signal would fail | jd-resume-service mocked via `@MockitoBean`; pgvector + Groq real |

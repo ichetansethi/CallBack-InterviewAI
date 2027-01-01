@@ -27,12 +27,6 @@ class ToolParameterNamesTest {
                 .containsExactlyInAnyOrder("skillsOverlap", "experienceMatch", "keywordCoverage", "semanticSimilarity");
     }
 
-    @Test
-    void judgmentRecorderKeepsItsParameterNames() throws Exception {
-        assertThat(parameterNames(new JudgmentRecorder()))
-                .containsExactlyInAnyOrder("supported", "suggestionIfNotSupported");
-    }
-
     private static List<String> parameterNames(Object recorder) throws Exception {
         ToolCallback[] callbacks = ToolCallbacks.from(recorder);
         assertThat(callbacks).hasSize(1);

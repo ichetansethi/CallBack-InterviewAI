@@ -3,6 +3,7 @@ package com.callback.compatibility.service;
 import com.callback.compatibility.rag.RagRetrievalService;
 import com.callback.compatibility.scoring.CompatibilityScorer;
 import com.callback.compatibility.scoring.GroqQuotaExhaustedException;
+import com.callback.compatibility.scoring.ModelUsage;
 import com.callback.compatibility.scoring.RequirementEvidence;
 import com.callback.compatibility.scoring.RequirementExtractor;
 import com.callback.compatibility.scoring.ScoreBreakdown;
@@ -42,12 +43,23 @@ public class AnalysisPipeline {
     }
 
     public ScoreBreakdown run(String jdText, String resumeText, UUID resumeId) {
+        ModelUsage usage = new ModelUsage();
+        try {
+            return run(jdText, resumeText, resumeId, usage);
+        } finally {
+            // Failed analyses too: they spend the same budget.
+            log.info("Analysis usage for resume {}: modelCalls={} totalTokens={}",
+                    resumeId, usage.calls(), usage.totalTokens());
+        }
+    }
+
+    ScoreBreakdown run(String jdText, String resumeText, UUID resumeId, ModelUsage usage) {
         resumeSearch(() -> {
             ragRetrievalService.indexResumeIfAbsent(resumeId, resumeText);
             return null;
         });
 
-        List<String> requirements = aiModel(() -> requirementExtractor.extract(jdText));
+        List<String> requirements = aiModel(() -> requirementExtractor.extract(jdText, usage));
         List<RequirementEvidence> evidence = requirements.stream()
                 .map(requirement -> {
                     List<Document> retrieved = resumeSearch(() ->
@@ -61,7 +73,7 @@ public class AnalysisPipeline {
                 })
                 .toList();
 
-        ScoreBreakdown scored = aiModel(() -> compatibilityScorer.score(jdText, evidence));
+        ScoreBreakdown scored = aiModel(() -> compatibilityScorer.score(jdText, evidence, usage));
         return new ScoreBreakdown(scored.skillsOverlap(), scored.experienceMatch(),
                 scored.keywordCoverage(), scored.semanticSimilarity(),
                 SuggestionGuard.filter(scored.suggestions(), resumeText, resumeId));

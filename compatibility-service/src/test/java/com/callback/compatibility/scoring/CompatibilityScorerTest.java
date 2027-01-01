@@ -10,13 +10,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Function-calling scoring, tested with hand-built per-requirement evidence so this stage is
- * verified independently of the real extractor/retrieval stages. The model must call the
- * recordJudgment/submitScores tools rather than answer in prose — a passing test proves the tool
- * round-trip works, not just that the model said something plausible.
+ * Scoring against the real model, tested with hand-built per-requirement evidence so this stage is
+ * verified independently of the real extractor/retrieval stages. The model must answer the judgment
+ * in the JSON schema and call the submitScores tool rather than answer in prose.
  *
  * <p>Originally scoped to a local 3B model (llama3.2:3b), which reliably (a) never returned a
- * suggestion with blank content — CompatibilityScorer rejects and retries a supported=false
+ * suggestion with blank content — CompatibilityScorer then rejected a supported=false
  * judgment with no suggestion text — and (b) reliably flagged an evidence-free requirement as a
  * gap, but did NOT reliably avoid flagging a well-evidenced requirement too (observed false
  * positives on borderline-phrased requirements like "Kubernetes/AWS operations" even with clear

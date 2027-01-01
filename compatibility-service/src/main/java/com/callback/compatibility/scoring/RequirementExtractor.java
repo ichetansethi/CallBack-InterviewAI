@@ -35,10 +35,14 @@ public class RequirementExtractor {
 
     /** Retries like CompatibilityScorer does: a 429 here is as likely as anywhere in the pipeline. */
     public List<String> extract(String jobDescriptionText) {
+        return extract(jobDescriptionText, new ModelUsage());
+    }
+
+    public List<String> extract(String jobDescriptionText, ModelUsage usage) {
         RuntimeException lastFailure = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                return extractOnce(jobDescriptionText);
+                return extractOnce(jobDescriptionText, usage);
             } catch (RuntimeException e) {
                 lastFailure = e;
                 log.warn("Requirement extraction attempt {}/{} failed: {}", attempt, MAX_ATTEMPTS, e.toString());
@@ -53,7 +57,7 @@ public class RequirementExtractor {
         throw lastFailure;
     }
 
-    private List<String> extractOnce(String jobDescriptionText) {
+    private List<String> extractOnce(String jobDescriptionText, ModelUsage usage) {
         RequirementList result = chatClient.prompt()
                 .system("""
                         You extract discrete requirements from a job description. Each requirement should
@@ -61,7 +65,7 @@ public class RequirementExtractor {
                         of experience, or qualification — not a summary of the whole JD. Split compound
                         requirements into separate entries.""")
                 .user("JOB DESCRIPTION:\n" + jobDescriptionText)
-                .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "extract-requirements"))
+                .advisors(a -> a.param(TokenUsageLoggingAdvisor.CALL_SITE, "extract-requirements").advisors(usage))
                 .call()
                 .entity(RequirementList.class);
 
