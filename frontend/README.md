@@ -27,10 +27,11 @@ Checks: `npm run lint`, then `npx next typegen && npx tsc --noEmit --incremental
 
 ## Example data
 
-`USE_FIXTURES` in `src/lib/fixtures.ts` is **on**. Starting an analysis and generating questions
-then return the sample JSON from [the API contract](../docs/API_CONTRACT.md) without calling the
-model, and history shows one example interview beside your real ones. Set it to `false` to use
-the real backend. You need it off to interview, because an interview needs a real question set.
+`USE_FIXTURES` in `src/lib/fixtures.ts` is **off**, so the app uses the real backend. Set it to
+`true` while the model quota is used up: starting an analysis and generating questions then return
+the sample JSON from [the API contract](../docs/API_CONTRACT.md) without calling the model, and
+history shows one example interview beside your real ones. You need it off to interview, because
+an interview needs a real question set.
 
 ## Worth knowing
 
