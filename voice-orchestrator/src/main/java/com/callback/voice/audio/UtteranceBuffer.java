@@ -28,6 +28,11 @@ public class UtteranceBuffer {
     // Guards against flushing on leading silence before the candidate has said anything.
     private static final long MIN_SPEECH_MS_BEFORE_FLUSH = 300;
 
+    // Audio kept from before speech starts, so a soft first syllable is not clipped. Anything older
+    // is discarded: otherwise a long pause grows the buffer and reaches Whisper as silence.
+    private static final int LEAD_IN_MS = 500;
+    private static final int LEAD_IN_BYTES = SAMPLE_RATE_HZ * BYTES_PER_SAMPLE * LEAD_IN_MS / 1000;
+
     private final VoiceActivityDetector voiceActivityDetector;
     private final ByteArrayOutputStream pcm = new ByteArrayOutputStream();
     private long silenceMs = 0;
@@ -50,7 +55,22 @@ public class UtteranceBuffer {
             silenceMs = 0;
             speechMs += chunkMs;
         }
+        // Nothing said yet, or only a blip too short to be an utterance followed by a full hold.
+        if (speechMs < MIN_SPEECH_MS_BEFORE_FLUSH && (speechMs == 0 || silenceMs >= SILENCE_HOLD_MS)) {
+            speechMs = 0;
+            keepOnlyLeadIn();
+        }
         return speechMs >= MIN_SPEECH_MS_BEFORE_FLUSH && silenceMs >= SILENCE_HOLD_MS;
+    }
+
+    private void keepOnlyLeadIn() {
+        if (pcm.size() <= LEAD_IN_BYTES) {
+            return;
+        }
+        byte[] all = pcm.toByteArray();
+        int from = (all.length - LEAD_IN_BYTES) & ~1; // stay on a sample boundary
+        pcm.reset();
+        pcm.write(all, from, all.length - from);
     }
 
     public byte[] flushAsWav() {

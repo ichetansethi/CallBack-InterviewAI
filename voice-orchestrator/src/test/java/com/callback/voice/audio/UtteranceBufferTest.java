@@ -66,6 +66,40 @@ class UtteranceBufferTest {
         assertThat(buffer.append(silentChunk(20))).isFalse();
     }
 
+    @Test
+    void keepsOnlyHalfASecondOfTheSilenceBeforeSpeech() {
+        for (int i = 0; i < 600; i++) { // a minute of waiting
+            buffer.append(silentChunk(100));
+        }
+        buffer.append(loudChunk(400));
+
+        assertThat(buffer.flushAsWav()).hasSize(44 + bytesFor(500 + 400));
+    }
+
+    @Test
+    void aBlipTooShortToBeSpeechDoesNotMakeThePauseAccumulate() {
+        buffer.append(loudChunk(100));
+        for (int i = 0; i < 600; i++) {
+            assertThat(buffer.append(silentChunk(100))).isFalse();
+        }
+        buffer.append(loudChunk(400));
+
+        assertThat(buffer.flushAsWav()).hasSize(44 + bytesFor(500 + 400));
+    }
+
+    @Test
+    void speechAndThePausesInsideItAreKeptWhole() {
+        buffer.append(loudChunk(400));
+        buffer.append(silentChunk(1200));
+        buffer.append(loudChunk(200));
+
+        assertThat(buffer.flushAsWav()).hasSize(44 + bytesFor(1800));
+    }
+
+    private static int bytesFor(int durationMs) {
+        return samplesFor(durationMs) * 2;
+    }
+
     private static ByteBuffer silentChunk(int durationMs) {
         return pcm16(new short[samplesFor(durationMs)]);
     }

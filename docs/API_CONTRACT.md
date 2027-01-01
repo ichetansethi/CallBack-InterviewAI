@@ -414,7 +414,7 @@ Codes: 200 ✅, 401 ✅.
    "perQuestion":[{"questionText":"Could you walk us through the architecture of a Spring Boot microservice …?","feedbackText":"The candidate responded only with a request to end the interview, …"}]}}
 ```
 - `speaker` is `CANDIDATE` or `COACH`. Turns alternate, starting with `CANDIDATE`.
-- Candidate `text` is raw Whisper output: **expect leading spaces and embedded `\n`**. Trim it and collapse whitespace before display.
+- Candidate `text` is Whisper output with non-speech tags removed and whitespace collapsed. Sessions stored before this change still hold raw output (leading spaces, `\n`, tags), so keep trimming before display.
 - `questionRationale` is set on a `COACH` turn that asked a prepared question, and `null` otherwise.
 - Scores are integers 1–10 (validated server-side).
 - **`feedback` is `null`** while it is still being generated, **permanently** when the transcript has no candidate answers, and **permanently if generation keeps failing**. session-history retries 5 times with backoff (2, 4, 8, 16, 32 s ≈ 62 s, `KafkaConsumerConfig`), then skips the event, and nothing generates the feedback later. This was seen live when the Groq daily quota ran out (`voice-orchestrator/ARCHITECTURE.md`, 2026-11-29). Poll for up to about 90 s after the session appears, then show "feedback unavailable".
@@ -454,6 +454,7 @@ There is no separate session id. The interview is identified by **(user, questio
 
 **End-of-utterance detection is done by the server. The client must keep streaming continuously, including during silence.**
 - Each frame is classed as silence if its RMS is below 500 (on a 16-bit scale).
+- Only about 500 ms of audio from before speech starts is kept; older silence is discarded.
 - An utterance ends when it has had **≥ 300 ms of speech and then ≥ 1.5 s of continuous silence**. Only then does the server transcribe and reply.
 - If the client stops sending frames when the user is quiet (for example a mic gate, or push-to-talk that sends nothing after release), **the turn never ends and the server never replies**. For push-to-talk, send ≥ 1.5 s of zero samples after release, as the reference script does (3 s).
 - Background noise above the threshold also stops end detection.
@@ -480,7 +481,7 @@ Field meanings:
 - `questionIndex`: **0-based** index of the prepared question being discussed; `questionCount` is how many there are (0 for a session without prepared questions, where `questionIndex` is always 0). Show "Question `questionIndex + 1` of `questionCount`".
 - `followUps`: follow-ups already asked on the current question (at most 2).
 - `action`: `advance` (moved to a new question; the opener is also `advance`), `follow_up` (same question, probing), or `end`.
-- `heard`: what speech-to-text made of the candidate's answer, for a "we heard: …" line. It can be wrong (Whisper once heard "idempotent" as "eat empotent").
+- `heard`: what speech-to-text made of the candidate's answer, with non-speech tags removed and whitespace collapsed, for a "we heard: …" line. It can be wrong (Whisper once heard "idempotent" as "eat empotent").
 - `reply`: the interviewer's full reply, for captions. The audio frames speak exactly this text, one sentence per frame.
 - `lastReply` (in `progress`): the last interviewer reply, or `null` on a fresh interview. On a resume, show it as the pending question.
 
@@ -511,7 +512,7 @@ The value contains the user's email, so do not log it or send it to analytics. T
 {"type":"state","state":"listening"}         reply done, turn saved
 ```
 
-**No speech** 🧪: if speech-to-text returns nothing, or only tags such as `[BLANK_AUDIO]`, `[NOISE]` or `(music)`, the server sends `thinking` and then `listening`, with no `turn`, audio or `error`. Nothing is saved and `exchange` does not change. Just go back to listening.
+**No speech** 🧪: non-speech tags such as `[BLANK_AUDIO]`, `[NOISE]` or `(music)` are removed from every transcript; if nothing is left, the server sends `thinking` and then `listening`, with no `turn`, audio or `error`. Nothing is saved and `exchange` does not change. Just go back to listening.
 A `turn` frame is **not committed until `listening` follows it**. If an `error` frame comes instead (speech synthesis or the save failed after the decision), the turn was discarded: revert to the progress before it. A failure before the decision is just `thinking` then `error`.
 
 **5. Turn failure** ✅ (confirmed in the gateway logs from a concurrent run; message text from the code)

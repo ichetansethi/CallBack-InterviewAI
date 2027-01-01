@@ -25,15 +25,11 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Pattern;
 
 @Component
 public class VoiceWebSocketHandler implements WebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(VoiceWebSocketHandler.class);
-
-    /** Whisper marks non-speech sound as a tag, e.g. [BLANK_AUDIO] or (music). */
-    private static final Pattern NON_SPEECH_TAG = Pattern.compile("\\[[^\\[\\]]*]|\\([^()]*\\)");
 
     private final JwtValidator jwtValidator;
     private final InterviewSessionRepository sessionRepository;
@@ -164,7 +160,9 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
         return sendText(session, ClientMessages.thinking())
                 .then(whisperClient.transcribe(utteranceWav))
                 .doOnNext(transcript -> timer.sttDone())
-                .flatMap(transcript -> isNoSpeech(transcript)
+                // Cleaned once, here, so the model, the turn frame, Redis and the Kafka event all agree.
+                .map(TranscriptCleaner::clean)
+                .flatMap(transcript -> transcript.isEmpty()
                         ? ignoreNoSpeech(session, timer)
                         : processTurn(session, transcript, stateRef, questionSetId, timer))
                 // One failed utterance (Whisper/Groq/Piper down, a bad transcription) shouldn't
@@ -181,11 +179,6 @@ public class VoiceWebSocketHandler implements WebSocketHandler {
                                 return Mono.empty();
                             });
                 });
-    }
-
-    /** Blank, or nothing but tags. Words next to a tag still count as speech. */
-    private static boolean isNoSpeech(String transcript) {
-        return NON_SPEECH_TAG.matcher(transcript).replaceAll("").isBlank();
     }
 
     /** No turn: no model call, nothing saved. "listening" undoes the "thinking" already sent. */

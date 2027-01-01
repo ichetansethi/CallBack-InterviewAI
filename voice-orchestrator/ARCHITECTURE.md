@@ -132,8 +132,11 @@ future improvement, not a bug.
     and the progress the turn moves to) after the decision and before the audio; `state: listening`
     once the audio is sent and the turn saved, which is also the end-of-reply marker. An ending turn
     closes with 1000 instead of `listening`;
-  - no speech (Whisper returns a blank transcript, or only bracketed/parenthesized tags such as
-    `[BLANK_AUDIO]` or `(music)`): `state: thinking` then `state: listening`, nothing else. No Groq
+  - every transcript is first cleaned (`TranscriptCleaner`): bracketed and parenthesised
+    non-speech tags are removed, whitespace is collapsed and trimmed. Brackets stuck to a word or
+    holding fewer than two letters (`O(n)`, `(1)`) are kept; all-caps `[TAGS]` are always removed.
+    The model, the `turn` frame, Redis and the Kafka event all get the cleaned text
+  - no speech (nothing left after cleaning, e.g. only `[BLANK_AUDIO]` or `(music)`): `state: thinking` then `state: listening`, nothing else. No Groq
     call, nothing saved, turn count unchanged; logged as `voice_turn ... outcome=no_speech`. A tag
     next to real words is still speech;
   - on failure: `{"type":"error","message":"Sorry, something went wrong — could you repeat that?"}`.
@@ -272,6 +275,10 @@ Explicitly documented as *"the simplest viable version — a proper ML VAD model
 not a blocker for a working pipeline."*
 
 ### `UtteranceBuffer`
+Only `LEAD_IN_MS = 500` of audio from before speech starts is kept, so a long pause does not grow
+the buffer or reach Whisper as silence. A blip shorter than the 300 ms minimum that is followed by
+the full silence hold is dropped the same way. Speech, and the pauses inside it, are kept whole.
+
 `MIN_SPEECH_MS_BEFORE_FLUSH = 300`, `SILENCE_HOLD_MS = 1500` — an utterance only flushes once it
 has accumulated real speech and then held silence for a sustained period, avoiding both
 premature flushing on brief pauses and flushing on pure background silence.

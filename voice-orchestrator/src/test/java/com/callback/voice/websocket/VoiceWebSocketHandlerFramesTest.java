@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
@@ -197,16 +198,19 @@ class VoiceWebSocketHandlerFramesTest {
     }
 
     @Test
-    void wordsNextToATagAreStillATurn() {
+    void wordsNextToATagAreStillATurnAndTheTagIsGoneEverywhere() {
         startFresh();
-        when(whisper.transcribe(any())).thenReturn(Mono.just("uh [SOUND] I used Kafka"));
+        when(whisper.transcribe(any())).thenReturn(Mono.just(" [BLANK_AUDIO] uh [SOUND] I used\n Kafka (silence) "));
         when(decisions.decideNextTurn(anyString(), any()))
                 .thenReturn(Mono.just(new TurnDecision("advance", "Question one?")));
 
-        run(utterance());
+        List<Frame> frames = run(utterance());
 
-        verify(decisions).decideNextTurn(eq("uh [SOUND] I used Kafka"), any());
-        assertThat(saves).hasValue(1);
+        verify(decisions).decideNextTurn(eq("uh I used Kafka"), any());
+        assertThat(frames.get(3).json().get("heard").asText()).isEqualTo("uh I used Kafka");
+        ArgumentCaptor<InterviewSessionState> saved = ArgumentCaptor.forClass(InterviewSessionState.class);
+        verify(repository).save(saved.capture()); // Redis, and what the Kafka event is built from
+        assertThat(saved.getValue().history()).extracting(TurnRecord::transcript).containsExactly("uh I used Kafka");
     }
 
     private void startFresh() {
