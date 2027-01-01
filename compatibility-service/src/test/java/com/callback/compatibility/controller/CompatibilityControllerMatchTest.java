@@ -47,7 +47,7 @@ class CompatibilityControllerMatchTest {
     void completedAnalysisHasOverallScoreAndVerdict() throws Exception {
         read(new CompatibilityAnalysis(OWNER, UUID.randomUUID(), UUID.randomUUID(), 80, 85, 70, 75))
                 .andExpect(jsonPath("$.overallScore").value(78))
-                .andExpect(jsonPath("$.verdict").value("STRONG"))
+                .andExpect(jsonPath("$.verdict").value("AVERAGE"))
                 // the fields that were already there
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.skillsOverlap").value(80))

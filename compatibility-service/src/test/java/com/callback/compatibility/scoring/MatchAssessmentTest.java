@@ -14,14 +14,14 @@ class MatchAssessmentTest {
             // overall boundaries
             "49, 49, 49, 49,   49, LOW",
             "50, 50, 50, 50,   50, AVERAGE",
-            "74, 74, 74, 74,   74, AVERAGE",
-            "75, 75, 75, 75,   75, STRONG",
+            "79, 79, 79, 79,   79, AVERAGE",
+            "80, 80, 80, 80,   80, STRONG",
             // skills override, with high other scores
             "39, 100, 100, 100,   85, LOW",
             "40, 100, 100, 100,   85, STRONG",
             // x.5 rounds up, and the verdict follows the rounded score
             "50, 50, 49, 49,   50, AVERAGE",
-            "75, 75, 74, 74,   75, STRONG",
+            "80, 80, 79, 79,   80, STRONG",
             // x.25 rounds down
             "50, 49, 49, 49,   49, LOW",
     })

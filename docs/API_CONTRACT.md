@@ -293,7 +293,7 @@ Poll this until `status` is `COMPLETED` or `FAILED`. Statuses: `PENDING` → `IN
    {"jdRequirement":"PostgreSQL query tuning","suggestion":"Not shown in your resume: PostgreSQL query tuning. Add it only if it is true, or build that experience first."}
  ],
  "createdAt":"2026-11-29T15:12:24.553689Z","completedAt":"2026-11-29T15:15:00.960214Z",
- "overallScore":78,"verdict":"STRONG"}
+ "overallScore":78,"verdict":"AVERAGE"}
 ```
 Scores are integers (0–100 in every sample seen). The live response had 5 suggestions; this sample shows 2, with illustrative text. A suggestion only reframes what the resume shows or says it is not shown. The server replaces a suggestion that claims years or unmentioned technology as the candidate's own with the plain "not shown in your resume" text; the gap stays listed.
 
@@ -304,8 +304,8 @@ Scores are integers (0–100 in every sample seen). The live response had 5 sugg
 
 | `verdict` | Rule |
 |---|---|
-| `STRONG` | `overallScore` ≥ 75 |
-| `AVERAGE` | `overallScore` 50–74 |
+| `STRONG` | `overallScore` ≥ 80 |
+| `AVERAGE` | `overallScore` 50–79 |
 | `LOW` | `overallScore` < 50 |
 
 - **Skills override:** `verdict` is `LOW` whenever `skillsOverlap` < 40, whatever `overallScore` is. `overallScore` itself is not changed.

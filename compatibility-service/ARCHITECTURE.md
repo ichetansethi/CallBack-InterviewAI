@@ -130,7 +130,7 @@ token; only `/health` and `/error` are public.
 ### Overall score and verdict (`scoring/MatchAssessment.java`)
 
 For a `COMPLETED` analysis `toResponse()` also returns `overallScore` (the rounded average of the four
-scores, halves up) and `verdict` (`model/MatchVerdict`): `STRONG` from 75, `AVERAGE` from 50, else
+scores, halves up) and `verdict` (`model/MatchVerdict`): `STRONG` from 80, `AVERAGE` from 50, else
 `LOW`, and always `LOW` when `skillsOverlap` is under 40. Both are null for every other status, or if
 a score is missing. The thresholds are named constants in `MatchAssessment`.
 
@@ -474,7 +474,7 @@ test suite is the closest equivalent, and several tests hit real dependencies ra
 | Test class | What it proves | Real dependencies |
 |---|---|---|
 | `SpringAiSmokeTest` | Chat and embedding beans wire up and respond at all; embedding dimension matches config | Real Groq + real local Ollama |
-| `MatchAssessmentTest` | Verdict boundaries (overall 49/50 and 74/75), the skills override at 39/40, halves rounding up, nulls | None |
+| `MatchAssessmentTest` | Verdict boundaries (overall 49/50 and 79/80), the skills override at 39/40, halves rounding up, nulls | None |
 | `CompatibilityControllerMatchTest` | `GET /compatibility/{id}` JSON has `overallScore` and `verdict` when completed, and both are null when pending, in progress or failed | Real controller and service; mocked repository, standalone MockMvc |
 | `JdResumeServiceClientTest` | Bearer token forwarded verbatim on both text-fetch paths; upstream 401/404 map to the right local exceptions | `MockRestServiceServer` (no network) |
 | `RagRetrievalTest` | Retrieval discriminates topically (a backend query doesn't surface an unrelated "barista" chunk and vice versa); `indexResumeIfAbsent` is a true no-op on re-index | Real pgvector + real Ollama embeddings |

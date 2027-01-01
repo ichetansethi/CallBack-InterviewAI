@@ -10,11 +10,11 @@ export const USE_FIXTURES = false;
 const completed = {
   status: 'COMPLETED',
   failureReason: null,
-  skillsOverlap: 80,
+  skillsOverlap: 85,
   experienceMatch: 85,
-  keywordCoverage: 70,
-  semanticSimilarity: 75,
-  overallScore: 78,
+  keywordCoverage: 75,
+  semanticSimilarity: 80,
+  overallScore: 81,
   verdict: 'STRONG',
   suggestions: [
     {

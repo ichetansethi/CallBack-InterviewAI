@@ -8,7 +8,7 @@ import com.callback.compatibility.model.MatchVerdict;
  */
 public record MatchAssessment(Integer overallScore, MatchVerdict verdict) {
 
-    static final int STRONG_MIN_OVERALL = 75;
+    static final int STRONG_MIN_OVERALL = 80;
     static final int AVERAGE_MIN_OVERALL = 50;
     /** Below this skills overlap the verdict is LOW, whatever the overall score says. */
     static final int MIN_SKILLS_OVERLAP = 40;
