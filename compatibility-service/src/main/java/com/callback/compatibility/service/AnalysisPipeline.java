@@ -6,6 +6,7 @@ import com.callback.compatibility.scoring.GroqQuotaExhaustedException;
 import com.callback.compatibility.scoring.RequirementEvidence;
 import com.callback.compatibility.scoring.RequirementExtractor;
 import com.callback.compatibility.scoring.ScoreBreakdown;
+import com.callback.compatibility.scoring.SuggestionGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
@@ -60,7 +61,10 @@ public class AnalysisPipeline {
                 })
                 .toList();
 
-        return aiModel(() -> compatibilityScorer.score(jdText, evidence));
+        ScoreBreakdown scored = aiModel(() -> compatibilityScorer.score(jdText, evidence));
+        return new ScoreBreakdown(scored.skillsOverlap(), scored.experienceMatch(),
+                scored.keywordCoverage(), scored.semanticSimilarity(),
+                SuggestionGuard.filter(scored.suggestions(), resumeText, resumeId));
     }
 
     private static <T> T resumeSearch(Supplier<T> step) {

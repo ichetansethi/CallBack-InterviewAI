@@ -113,6 +113,8 @@ CompatibilityAnalysisService.analyze(jdId, resumeId, ownerEmail, authorizationHe
       │      collectScores(): one more model call → ScoreBreakdown{skillsOverlap, experienceMatch,
       │                                                              keywordCoverage, semanticSimilarity}
       │
+      ├─▶ SuggestionGuard.filter(suggestions, resumeText)   — drops invented claims, no model call
+      │
       ├─▶ new CompatibilityAnalysis(ownerEmail, jdId, resumeId, 4 scores) + one AnalysisSuggestion
       │       per requirement judged unsupported
       ├─▶ CompatibilityAnalysisRepository.save(analysis)   — JPA, cascades AnalysisSuggestion rows
@@ -230,8 +232,18 @@ against a rate-limited free-tier API.
   the requirement defaults to `supported = true` with a warning logged — a deliberate fail-open
   choice so a flaky model run doesn't spuriously flag every requirement as a gap. When the
   majority says "not supported," the suggestion text comes from the first non-blank unsupported
-  vote, falling back to a generated `"Add resume content that specifically addresses: " +
-  requirement` if none of the votes produced usable text.
+  vote, falling back to a generated `"Not shown in your resume: " + requirement + ". Add it only if
+  it is true, or build that experience first."` if none of the votes produced usable text.
+- **Suggestions may not invent experience.** The judge's system prompt (and the tool parameter's
+  description) allow only reframing or emphasising what the evidence shows; anything else is "not
+  shown in your resume", to be added only if true, or built. No sample bullets, no years.
+  `SuggestionGuard` then checks the result against the **whole** resume text, with no model call, and
+  drops a suggestion that (a) claims years ("at least N years", "N+ years", or "N years of
+  experience" with a number the resume does not state), or (b) is written as the candidate's own work
+  (first person, or a sample bullet opening with a past-tense verb) and names a technology the resume
+  does not mention. Each drop is logged with the resume id, position and reason, never the text.
+  Limits: technologies come from a fixed list, and a dropped suggestion takes its gap off the list,
+  so `suggestions: []` can also mean every suggestion was dropped.
 - **Tool-contract enforcement**: a `Judgment(supported=false, suggestion="")` result is treated as
   a *failed attempt* (throws, triggering a retry) rather than accepted at face value — the
   contract the tool is documented to uphold (a non-blank suggestion whenever a requirement is
@@ -470,6 +482,8 @@ test suite is the closest equivalent, and several tests hit real dependencies ra
 | `CompatibilityControllerMatchTest` | `GET /compatibility/{id}` JSON has `overallScore` and `verdict` when completed, and both are null when pending, in progress or failed | Real controller and service; mocked repository, standalone MockMvc |
 | `JdResumeServiceClientTest` | Bearer token forwarded verbatim on both text-fetch paths; upstream 401/404 map to the right local exceptions | `MockRestServiceServer` (no network) |
 | `RagRetrievalTest` | Retrieval discriminates topically (a backend query doesn't surface an unrelated "barista" chunk and vice versa); `indexResumeIfAbsent` is a true no-op on re-index | Real pgvector + real Ollama embeddings |
+| `SuggestionGuardTest` | What is dropped (years, sample bullets and first-person claims of unmentioned technology, including two seen live), what is kept, aliases, order | None |
+| `SuggestionPromptTest` | The judge's system prompt and tool schema carry the honesty rules | Mocked chat client |
 | `CompatibilityScorerTest` | Well-covered JD produces in-range scores with non-blank suggestions; a genuine gap (e.g. Terraform/Ansible with zero evidence) reliably produces a suggestion naming that requirement; documents the llama3.2:3b → Groq precision improvement (see above) | Real Groq chat calls |
 | `AnalysisRequestedListenerTest` (7 tests) | Real broker + database: a garbage record lands on `analysis-requested.DLT`; a listener whose `startIfRunnable` throws is attempted 3 times, runs no pipeline and leaves one dead letter (it uses `startIfRunnable` because the listener catches pipeline failures itself and marks `FAILED`, so those never reach the error handler) | Real Kafka + Postgres |
 | `CompatibilityAnalysisServiceTest` | Full pipeline (jd-resume-service mocked, RAG + scorer real) surfaces a grounded suggestion for a genuine gap even against a short resume, where naive empty-evidence-as-signal would fail | jd-resume-service mocked via `@MockitoBean`; pgvector + Groq real |

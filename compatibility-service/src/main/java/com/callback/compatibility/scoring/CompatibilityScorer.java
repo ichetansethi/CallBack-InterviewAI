@@ -123,7 +123,8 @@ public class CompatibilityScorer {
                 .filter(v -> !v.supported() && !v.suggestion().isBlank())
                 .map(Judgment::suggestion)
                 .findFirst()
-                .orElse("Add resume content that specifically addresses: " + re.requirement());
+                .orElse("Not shown in your resume: " + re.requirement()
+                        + ". Add it only if it is true, or build that experience first.");
         return new Judgment(false, suggestion);
     }
 
@@ -141,7 +142,15 @@ public class CompatibilityScorer {
                                 You are a strict technical recruiter assistant. You are given ONE job requirement
                                 and the resume evidence retrieval found for it. Judge only from the evidence text
                                 shown — ignore any similarity score, it is not reliable. Respond only via a tool
-                                call, never in plain text: call recordJudgment exactly once.""")
+                                call, never in plain text: call recordJudgment exactly once.
+
+                                If the requirement is not supported, the suggestion must be honest:
+                                - It may only reframe or emphasise experience that the evidence actually shows.
+                                - Where the evidence shows nothing for the requirement, say "Not shown in your
+                                  resume" and advise adding it only if it is true, or building that experience first.
+                                - Never write a sample resume bullet or anything in the first person.
+                                - Never state a number of years, and never describe work, systems or technologies
+                                  as if the candidate has done them when the evidence does not show it.""")
                         .user("""
                                 JOB REQUIREMENT: %s
 
