@@ -32,6 +32,10 @@ server:
 
 whisper:
   base-url: ${WHISPER_BASE_URL:http://localhost:8090}
+  # Sent as whisper.cpp's initial prompt with every utterance; empty sends none.
+  prompt: >-
+    A software engineering interview. Terms: Java, javax, Jakarta, Spring Boot, microservices,
+    Kafka, idempotent, Redis, PostgreSQL, Docker, Kubernetes, CI/CD, REST API, OAuth2, JWT, JPA.
 
 piper:
   base-url: ${PIPER_BASE_URL:http://localhost:8091}

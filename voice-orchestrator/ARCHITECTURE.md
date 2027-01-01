@@ -231,7 +231,7 @@ UtteranceBuffer.flushAsWav()
    ▼
 WhisperClient.transcribe(wavBytes)
    multipart POST {whisper.base-url}/inference (whisper.cpp server mode), field "file",
-   filename "utterance.wav", content-type audio/wav
+   filename "utterance.wav", content-type audio/wav; field "prompt" = the whisper.prompt glossary
    → WhisperTranscriptionResponse{text} — mirrors whisper.cpp's {"text": "..."} response shape
    │
    ▼
@@ -698,6 +698,7 @@ server:
   port: 8085
 whisper:
   base-url: ${WHISPER_BASE_URL:http://localhost:8090}
+  prompt: "A software engineering interview. Terms: Java, javax, ..."   # see application.yml
 piper:
   base-url: ${PIPER_BASE_URL:http://localhost:8091}
 services:
@@ -719,6 +720,9 @@ turn-decision:
   service here: `api-key` from `${GROQ_API_KEY}` only (no literal fallback), model
   `openai/gpt-oss-120b`, low temperature (`0.2`) appropriate for a structured tool-call decision
   rather than creative text.
+- `whisper.prompt` — a fixed glossary of technical terms sent as whisper.cpp's initial `prompt` with
+  every `/inference` request (the pinned server, `642b5d32`, reads that field). It biases spelling,
+  it does not guarantee it. Empty sends none.
 - `whisper.base-url` / `piper.base-url` — plain custom properties, injected via `@Value` into
   `WhisperClientConfig`/`PiperClientConfig`'s respective `WebClient` beans. These point at local
   server-mode instances of whisper.cpp and Piper — infrastructure entirely outside Spring AI's
