@@ -116,7 +116,7 @@ public class QuestionGenerationService {
                 if (batch.questions().isEmpty()) {
                     throw new IllegalStateException("Model submitted an empty question batch");
                 }
-                return batch;
+                return capped(batch);
             } catch (GroqQuotaExhaustedException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -127,6 +127,15 @@ public class QuestionGenerationService {
         }
         throw new IllegalStateException("Model failed to produce a valid question batch after "
                 + MAX_ATTEMPTS + " attempts", lastFailure);
+    }
+
+    /** The prompt asks for TOTAL_QUESTIONS; this holds the maximum when the model sends more. */
+    private static QuestionBatch capped(QuestionBatch batch) {
+        if (batch.questions().size() <= TOTAL_QUESTIONS) {
+            return batch;
+        }
+        log.warn("Model submitted {} questions; keeping the first {}", batch.questions().size(), TOTAL_QUESTIONS);
+        return new QuestionBatch(List.copyOf(batch.questions().subList(0, TOTAL_QUESTIONS)));
     }
 
     /**

@@ -357,7 +357,7 @@ There is **no list endpoint** for analyses. Keep the `analysisId` on the client.
    {"category":"role-specific","questionText":"What strategy would you use to design versioned REST APIs for a payment platform …?","rationale":"REST API versioning is a specific JD requirement and a noted gap. …"}
  ]}
 ```
-The live response had 7 questions (3 technical, 2 behavioral, 2 role-specific); this sample is trimmed to 3. `category` values seen: `technical`, `behavioral`, `role-specific`. These are not enforced as an enum, so render unknown values safely. Questions are returned in interview order.
+The live response had 7 questions (3 technical, 2 behavioral, 2 role-specific); this sample is trimmed to 3. `category` values seen: `technical`, `behavioral`, `role-specific`. These are not enforced as an enum, so render unknown values safely. Questions are returned in interview order. A set has at most 7 questions and can have fewer.
 
 | Code | Trigger |
 |---|---|

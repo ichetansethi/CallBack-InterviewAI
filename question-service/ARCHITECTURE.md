@@ -52,7 +52,7 @@ QuestionSetService.generate(request, ownerEmail, bearerToken)
       ├─▶ QuestionGenerationService.generate(jdText, uncoveredRequirements)
       │        (see "Reliability mechanisms" below — bounded retries, hard timeout, rate-limit backoff,
       │         single-tool-per-exchange tool calling against Groq)
-      │        ⇒ QuestionBatch{questions: List<GeneratedQuestion>}  (exactly 7: 3 technical, 2 behavioral, 2 role-specific)
+      │        ⇒ QuestionBatch{questions: List<GeneratedQuestion>}  (at most 7; the prompt asks for 3 technical, 2 behavioral, 2 role-specific)
       │
       ├─▶ new QuestionSet(ownerEmail, jdId, compatibilityAnalysisId) → QuestionSetRepository.save()
       ├─▶ generated.questions() mapped to InterviewQuestion rows → InterviewQuestionRepository.saveAll()
@@ -142,7 +142,10 @@ public List<String> uncoveredRequirements() {
 ### `QuestionGenerationService`
 
 - `TECHNICAL_COUNT=3`, `BEHAVIORAL_COUNT=2`, `ROLE_SPECIFIC_COUNT=2`, `TOTAL_QUESTIONS=7` — a
-  fixed interview shape, not configurable per request.
+  fixed interview shape, not configurable per request. The maximum is enforced in code: if the
+  model submits more than 7, the first 7 are kept in order and a warning is logged, with no extra
+  model call. Fewer than 7 is accepted; an empty batch is retried. The per-category split is only
+  asked for in the prompt.
 - **`MAX_ATTEMPTS = 4`** — bounded retry loop around the entire prompt+tool-call cycle, retrying
   on *any* `RuntimeException`: a missing tool call, an empty question batch, or the 60s-timeout
   exception below.
@@ -409,6 +412,7 @@ tracked the JD and the analysis's mentoring suggestion; `GET /questions/{id}` re
 | `CompatibilityClientTest` | Token forwarding to compatibility-service; 401/404 map to the right local exceptions | `MockRestServiceServer` (no network) |
 | `JdResumeClientTest` | Same shape for jd-resume-service | `MockRestServiceServer` |
 | `RateLimitBackOffPolicyTest` | Real sleep timing: `Retry-After` honored; fallback schedule otherwise | Real `Thread.sleep`, no network |
+| `QuestionCountTest` | More than 7 questions are cut to the first 7; 7 and fewer pass unchanged; an empty batch is retried, then fails | Fake chat model |
 | `QuestionGenerationServiceTest` | A 5-trial reliability stress test directly against the production prompt builders (tolerating at most one flaky miss out of 5); end-to-end generation produces a grounded, non-empty batch; gap-tailoring — at least one question/rationale mentions the specific uncovered requirement supplied | **Real Groq API, real model** |
 | `QuestionSetServiceTest` | Full `generate()` flow against real Groq + real Postgres, with `JdResumeClient`/`CompatibilityClient` mocked (their token-forwarding is proven separately); JD-only path verifies `compatibilityClient` is never called; gap-tailoring path verifies the right analysis id is persisted and fetched | **Real Groq + real Postgres**, upstream HTTP mocked |
 
